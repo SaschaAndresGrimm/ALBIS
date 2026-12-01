@@ -247,7 +247,11 @@ itself.
 ### Choosing the dataset and threshold
 
 An HDF5 file usually contains more than one dataset. The **Data** tab lists the
-image-capable ones; pick the one you want.
+image-capable ones; pick the one you want. The detector's own arrays, such as
+the flatfield and the pixel mask, are listed after the images in a **Detector
+calibration** group: you can open them, but ALBIS never picks one for you. A
+lookup table, such as the count-rate correction table, is not an image and is
+not listed; find it in the **File Inspector**.
 
 ![The Data tab's Data Source section, with a CBF series file selected](images/user-guide/data-tab.webp)
  Multi-threshold (multi-channel) data

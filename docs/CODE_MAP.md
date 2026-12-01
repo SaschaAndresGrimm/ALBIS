@@ -31,6 +31,8 @@ Related docs: [Developer Guide](DEVELOPER_GUIDE.md) · [Architecture](ARCHITECTU
   - Post-picker interaction binding orchestration (viewer, ROI, viewport, histogram drag, overview, window).
 - `frontend/modules/file_data_pipeline_controller.js`:
   - File, dataset, and frame loading pipeline.
+- `frontend/modules/dataset_list_utils.js`:
+  - Pure: splits the backend's dataset list into data and detector calibration (flatfield, masks, tables) and orders each, for the Data tab's Dataset list.
 - `frontend/modules/file_session_controller.js`:
   - Session teardown and frame application flow.
 - `frontend/modules/frame_playback_controller.js`:
@@ -266,6 +268,8 @@ Related docs: [Developer Guide](DEVELOPER_GUIDE.md) · [Architecture](ARCHITECTU
 
 - `backend/services/hdf5_stack.py`:
   - HDF5 dataset discovery, metadata extraction, path resolution, frame extraction.
+- `backend/services/dataset_kinds.py`:
+  - Which datasets are pictures (`is_image_shaped`: no empty dimension, no N x 2 table) and which of those are `data` or `calibration` (flatfield, masks, count-rate table), for the Dataset list.
 - `backend/services/nxmx_geometry.py`:
   - A tilted detector's panels from an NXmx file's transformation chain (a 2θ arm), with the pose the Detector Geometry fields are measured against.
 - `backend/services/vds_dtype.py`:

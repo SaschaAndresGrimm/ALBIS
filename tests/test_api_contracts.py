@@ -104,3 +104,13 @@ def test_openapi_documents_remote_meta_conflict_contract() -> None:
     conflict_ref = responses["409"]["content"]["application/json"]["schema"]["$ref"]
     assert ok_ref.endswith("/RemoteMetaResponse")
     assert conflict_ref.endswith("/RemoteMetaConflictResponse")
+
+
+def test_openapi_dataset_entry_names_its_kind() -> None:
+    """`kind` is how a client keeps a flatfield or mask from being chosen for the user."""
+    client = TestClient(app)
+    spec = client.get("/openapi.json").json()
+
+    entry = spec["components"]["schemas"]["HDF5DatasetEntry"]["properties"]
+    kind_values = {value for option in entry["kind"]["anyOf"] for value in option.get("enum", [])}
+    assert kind_values == {"data", "calibration"}

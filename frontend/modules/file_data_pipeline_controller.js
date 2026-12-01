@@ -2,6 +2,7 @@
  * File and frame loading pipeline.
  */
 
+import { splitDatasets } from "./dataset_list_utils.js";
 import { formatNumber, t } from "./i18n.js";
 import { getGeometryScopeKey } from "./geometry_override_utils.js";
 import { createFrameCache } from "./frame_cache.js";
@@ -180,18 +181,6 @@ export function createFileDataPipelineController({
     state.seriesLabel = "";
   }
 
-  function sortDatasets(datasets) {
-    const linkedStack = datasets.find((d) => d.path === "/entry/data");
-    if (linkedStack) {
-      return [linkedStack, ...datasets.filter((d) => d !== linkedStack)];
-    }
-    const primary = datasets.find((d) => d.path.includes("/entry/data/data"));
-    if (primary) {
-      return [primary, ...datasets.filter((d) => d !== primary)];
-    }
-    return datasets;
-  }
-
   async function loadAutoloadFile(file) {
     const lower = file.toLowerCase();
     if (lower.endsWith(".h5") || lower.endsWith(".hdf5")) {
@@ -324,31 +313,50 @@ export function createFileDataPipelineController({
       const data = await fetchJSON(`${apiBase}/datasets?file=${encodeURIComponent(state.file)}`, {
         timeoutMs: 60000,
       });
-      const candidates = data.datasets
-        .filter((d) => d.image)
-        .sort((a, b) => b.size - a.size);
+      const { data: pictures, calibration } = splitDatasets(data.datasets);
+      const label = (d) => option(`${d.path} (${d.shape.join("x")})`, d.path);
 
       datasetSelect.innerHTML = "";
-      const ordered = sortDatasets(candidates);
-      ordered.forEach((d) => datasetSelect.appendChild(option(`${d.path} (${d.shape.join("x")})`, d.path)));
+      pictures.forEach((d) => datasetSelect.appendChild(label(d)));
+      if (calibration.length > 0) {
+        const group = document.createElement("optgroup");
+        group.label = t("data.dataset_group.calibration");
+        calibration.forEach((d) => group.appendChild(label(d)));
+        datasetSelect.appendChild(group);
+      }
       await core.inspectorPanel.loadInspectorRoot();
 
-      if (ordered.length > 0) {
-        state.dataset = ordered[0].path;
+      if (pictures.length > 0) {
+        state.dataset = pictures[0].path;
         datasetSelect.value = state.dataset;
         const loaded = await core.frameMetadata?.loadMetadata();
         if (loaded) {
           setDataSourceSectionState("active", { key: "status.data.dataset_metadata_loaded" });
         }
         return loaded;
-      } else {
-        setStatus(t("status.data.no_image_datasets"));
-        showSplash();
-        setSplash("splash.status.no_image_datasets");
-        setLoading(false);
-        setDataSourceSectionState("warning", { key: "status.data.no_image_datasets" });
-        return false;
       }
+      // Only the detector's own tables are left. They stay in the list for
+      // anyone who wants one, but opening one unasked shows a black canvas
+      // where the message belongs.
+      const onlyCalibration = calibration.length > 0;
+      const statusKey = onlyCalibration
+        ? "status.data.only_calibration_datasets"
+        : "status.data.no_image_datasets";
+      if (onlyCalibration) {
+        state.dataset = "";
+        datasetSelect.selectedIndex = -1;
+      }
+      setStatus(t(statusKey));
+      showSplash();
+      if (onlyCalibration) {
+        // Nothing is loading: the message waits for the user's pick.
+        setSplash("splash.status.only_calibration_datasets", {}, { busy: false });
+      } else {
+        setSplash("splash.status.no_image_datasets");
+      }
+      setLoading(false);
+      setDataSourceSectionState("warning", { key: statusKey });
+      return false;
     } catch (err) {
       console.error(err);
       // When the backend can name the real cause -- a master file whose data

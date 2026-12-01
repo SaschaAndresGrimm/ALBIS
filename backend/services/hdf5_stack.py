@@ -15,6 +15,7 @@ from typing import Any
 import numpy as np
 from fastapi import HTTPException
 
+from .dataset_kinds import KIND_DATA, is_image_shaped, label_dataset_kinds
 from .hdf5_open import HDF5_EXTS, _text, open_hdf5_read_only
 from .hdf5_units import (
     coerce_scalar as _coerce_scalar,
@@ -174,7 +175,7 @@ class HDF5StackService:
 
     @staticmethod
     def is_image_dataset(info: dict[str, Any]) -> bool:
-        if info["ndim"] not in (2, 3, 4):
+        if not is_image_shaped(info["shape"], info["ndim"]):
             return False
         dtype = info["dtype"]
         return any(token in dtype for token in ("int", "uint", "float"))
@@ -608,6 +609,7 @@ class HDF5StackService:
     def aggregate_linked_stack_datasets(
         self, results: list[dict[str, Any]]
     ) -> list[dict[str, Any]]:
+        label_dataset_kinds(results)
         grouped: dict[str, list[dict[str, Any]]] = {}
         for info in results:
             if not info.get("image"):
@@ -664,6 +666,7 @@ class HDF5StackService:
                     "chunks": None,
                     "maxshape": None,
                     "image": True,
+                    "kind": KIND_DATA,
                     "linked_stack": True,
                     "members": [str(item.get("path")) for item in valid],
                 }

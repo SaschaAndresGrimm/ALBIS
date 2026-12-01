@@ -491,6 +491,9 @@ class HDF5DatasetEntry(_StrictModel):
     chunks: Any | None = None
     maxshape: Any | None = None
     image: bool | None = None
+    # "data" for the pictures a file is opened for, "calibration" for the
+    # detector's flatfield, masks and tables; set on image datasets only.
+    kind: Literal["data", "calibration"] | None = None
     linked_stack: bool | None = None
     members: list[str] | None = None
 

@@ -160,6 +160,23 @@ its progress and, when done, the files it wrote.
   combining, which equals dividing the result: apply a flatfield to it instead.
   They keep working, log a warning, and may be removed in 1.0.0.
 
+## Dataset List
+
+`GET /api/datasets?file=` lists the datasets of an HDF5 file with a 2D to 4D
+numeric array. Each entry has `image`, true when the array can be drawn: no
+empty dimension, and a 2D array at least 4 pixels on each side, so an empty or
+N x 2 lookup table such as the count-rate correction table is `image: false`.
+
+An `image: true` entry also has `kind`: `data` for the pictures a file is
+opened for, `calibration` for the detector's own flatfield, pixel masks and
+tables (anything named `flatfield`, `pixel_mask`, `bad_pixel_mask`,
+`pixel_mask_applied` or `countrate_correction_table`, or under `detectorSpecific`
+or a `threshold_N_channel` group). A client should offer `data` first, may list
+`calibration` apart from it, and should not select one on the user's behalf.
+The one mask ALBIS writes (Pixel Mask > Save as HDF5) is `data` when it is the
+file's only picture. `kind` is absent on entries that are not images; a client
+that does not know it can treat every image as `data`, as before.
+
 ## Directory Scans
 
 `GET /api/files`, `GET /api/folders`, `GET /api/browse` and
