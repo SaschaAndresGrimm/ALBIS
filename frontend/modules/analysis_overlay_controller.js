@@ -613,7 +613,7 @@ export function createAnalysisOverlayController({
     }
 
     const candidates = [];
-    const candidateLimit = Math.min(4096, Math.max(128, maxPeaks * 24));
+    const candidateLimit = Math.min(8192, Math.max(128, maxPeaks * 24));
     let minCandidateScore = Number.POSITIVE_INFINITY;
     let minCandidateIndex = -1;
 
@@ -780,7 +780,7 @@ export function createAnalysisOverlayController({
       core.overlayRender.schedulePeakOverlay();
       return;
     }
-    const requested = Math.max(1, Math.min(1000, Math.round(Number(peaksCountInput?.value || analysisState.peakCount || 25))));
+    const requested = Math.max(1, Math.min(2000, Math.round(Number(peaksCountInput?.value || analysisState.peakCount || 25))));
     analysisState.peakCount = requested;
     if (peaksCountInput) {
       peaksCountInput.value = String(requested);

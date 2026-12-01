@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed
+
+- **The spot finder now looks for up to 1000 peaks by default, and accepts up to 2000.** **Peaks to find** started at 100 and stopped at 1000; it now starts at 1000, so a frame with many reflections is no longer cut off at the 100 strongest unless you ask for that, and a crowded one can be asked for up to 2000. The signal-to-noise threshold still decides what counts as a spot; the number is only a ceiling. The detector now weighs up to 8192 candidate pixels instead of 4096, so a large count has enough to choose from.
+
 ### Fixed
 
 - **The Dataset list no longer offers a lookup table as an image, and no longer opens one on its own.** A DECTRIS master file carries the detector's own arrays next to the frames: the flatfield, the pixel mask and the count-rate correction table. The table is two columns wide (and empty when the detector writes none), yet it counted as a 2D float array, so it was in the list and, in a master without frames, was selected for you and showed a black canvas where "No image datasets found" belonged. An array now has to be drawable to be listed: no empty dimension, and a 2D array at least 4 pixels on each side, which leaves out the N × 2 table. The flatfield, the pixel masks and anything under `detectorSpecific` are listed after the frames, in a **Detector calibration** group, and are never chosen for you. When a file holds nothing else, ALBIS says so and leaves the choice to you. A mask saved from **Pixel Mask** still opens as the data when it is the only picture in its file. `GET /api/datasets` gains `kind` (`data` or `calibration`) on image entries.
