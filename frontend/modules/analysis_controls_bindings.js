@@ -4,6 +4,7 @@
 
 import { t } from "./i18n.js";
 import { chooseNativePath } from "./native_picker.js";
+import { clampPeakCount } from "./peak_finder_utils.js";
 
 function clampFrameIndex(rawValue, total, fallback) {
   const parsed = Number(rawValue);
@@ -84,7 +85,7 @@ export function bindAnalysisControlInteractions({
       return null;
     }
     const rounded = Math.round(parsed);
-    const clamped = Math.max(1, Math.min(2000, rounded));
+    const clamped = clampPeakCount(rounded);
     if (commit) {
       peaksCountInput.value = String(clamped);
     }
@@ -125,7 +126,7 @@ export function bindAnalysisControlInteractions({
   ringsToggle?.addEventListener("change", updateRingsFromInputs);
 
   if (peaksCountInput) {
-    const initial = Math.max(1, Math.min(2000, Math.round(Number(peaksCountInput.value || 25))));
+    const initial = clampPeakCount(peaksCountInput.value);
     analysisState.peakCount = initial;
     peaksCountInput.value = String(initial);
     setFieldHint(peaksCountInput, peaksCountHint, "");

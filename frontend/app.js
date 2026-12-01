@@ -897,7 +897,7 @@ const animationExportController = createAnimationExportController({
     pixelLabelsForFrame,
     detectPeaksInFrame: (frame) =>
       analysisOverlayController.detectPeaks(
-        Math.max(1, Math.min(2000, Math.round(Number(analysisState.peakCount) || 25))),
+        analysisState.peakCount,
         Math.max(0, Math.min(50, Number(analysisState.peakMinSnr) || 0)),
         frame
       ),

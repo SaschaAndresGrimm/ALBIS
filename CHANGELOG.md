@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Changed
 
-- **The spot finder now looks for up to 1000 peaks by default, and accepts up to 2000.** **Peaks to find** started at 100 and stopped at 1000; it now starts at 1000, so a frame with many reflections is no longer cut off at the 100 strongest unless you ask for that, and a crowded one can be asked for up to 2000. The signal-to-noise threshold still decides what counts as a spot; the number is only a ceiling. The detector now weighs up to 8192 candidate pixels instead of 4096, so a large count has enough to choose from.
+- **The spot finder now looks for up to 1000 peaks by default, and accepts up to 2000.** **Peaks to find** started at 100 and stopped at 1000; it now starts at 1000, so a frame with many reflections is no longer cut off at the 100 strongest unless you ask for that, and a crowded one can be asked for up to 2000. The signal-to-noise threshold still decides what counts as a spot; the number is only a ceiling. The detector now weighs up to 8192 candidate pixels instead of 4096, so a large count has enough to choose from. Replacing a weaker candidate in that pool is now a heap operation instead of a rescan of the whole pool, so a frame with thousands of strong candidates no longer slows the search.
 
 ### Fixed
 

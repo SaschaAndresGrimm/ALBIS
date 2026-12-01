@@ -192,6 +192,8 @@ Related docs: [Developer Guide](DEVELOPER_GUIDE.md) · [Architecture](ARCHITECTU
   - Whether the image's background is light or dark (colour map and Invert), and the ring and marker colours for a light one: same hues, heavier dark halos.
 - `frontend/modules/analysis_overlay_controller.js`, `frontend/modules/analysis_controls_bindings.js`:
   - Rings and peak analysis, and the Analysis tab's listeners.
+- `frontend/modules/peak_finder_utils.js`:
+  - The limits of Peaks to find (1 to 2000, 1000 to start with) and the bounded pool of strongest candidates the spot finder picks from (pure).
 - `frontend/modules/minmax_finder_utils.js`, `frontend/modules/minmax_finder_controller.js`, `frontend/modules/minmax_finder_painter.js`:
   - Analysis → Min/Max Finder: the N highest or lowest pixels of the frame in one pass, with how many share the extreme value (pure, no spot tests), the section with its Max/Min/Both list, selection and CSV export, and the square markers drawn on the peak overlay.
 - `frontend/modules/detector_tilt_utils.js`:

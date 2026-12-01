@@ -3,6 +3,7 @@
  */
 
 import { t } from "./i18n.js";
+import { clampPeakCount, createTopScorePool, peakCandidateLimit } from "./peak_finder_utils.js";
 import {
   applyGeometryOverrides,
   braggDSpacing,
@@ -488,6 +489,7 @@ export function createAnalysisOverlayController({
     if (!frame && !state.hasFrame) return [];
     if (!data || !width || !height) return [];
     if (width < 3 || height < 3 || maxPeaks < 1) return [];
+    maxPeaks = clampPeakCount(maxPeaks);
 
     const maskReady =
       state.maskEnabled &&
@@ -612,31 +614,7 @@ export function createAnalysisOverlayController({
       return { x: cx, y: cy };
     }
 
-    const candidates = [];
-    const candidateLimit = Math.min(8192, Math.max(128, maxPeaks * 24));
-    let minCandidateScore = Number.POSITIVE_INFINITY;
-    let minCandidateIndex = -1;
-
-    function pushCandidate(x, y, value, score) {
-      if (candidates.length < candidateLimit) {
-        candidates.push({ x, y, intensity: value, score });
-        if (score < minCandidateScore) {
-          minCandidateScore = score;
-          minCandidateIndex = candidates.length - 1;
-        }
-        return;
-      }
-      if (score <= minCandidateScore || minCandidateIndex < 0) return;
-      candidates[minCandidateIndex] = { x, y, intensity: value, score };
-      minCandidateScore = Number.POSITIVE_INFINITY;
-      minCandidateIndex = -1;
-      for (let i = 0; i < candidates.length; i += 1) {
-        if (candidates[i].score < minCandidateScore) {
-          minCandidateScore = candidates[i].score;
-          minCandidateIndex = i;
-        }
-      }
-    }
+    const pool = createTopScorePool(peakCandidateLimit(maxPeaks));
 
     // Value of a neighbour, or -Infinity if it is masked/saturated/non-finite so
     // it can never win the local-maximum comparison.
@@ -705,11 +683,11 @@ export function createAnalysisOverlayController({
 
         const score = scorePeak(x, y, v);
         if (integrals && score < snrThreshold) continue; // below local SNR gate
-        pushCandidate(x, y, v, score);
+        pool.push({ x, y, intensity: v, score });
       }
     }
 
-    candidates.sort((a, b) => b.score - a.score);
+    const candidates = pool.items();
     const selected = [];
     const minSeparation = Math.max(4, Math.round(Math.min(width, height) * 0.004));
     const minSeparationSq = minSeparation * minSeparation;
@@ -780,7 +758,7 @@ export function createAnalysisOverlayController({
       core.overlayRender.schedulePeakOverlay();
       return;
     }
-    const requested = Math.max(1, Math.min(2000, Math.round(Number(peaksCountInput?.value || analysisState.peakCount || 25))));
+    const requested = clampPeakCount(peaksCountInput?.value || analysisState.peakCount);
     analysisState.peakCount = requested;
     if (peaksCountInput) {
       peaksCountInput.value = String(requested);
