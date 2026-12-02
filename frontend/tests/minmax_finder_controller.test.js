@@ -154,8 +154,13 @@ describe("Min/Max Finder", () => {
     switchOn();
     const click = (row, init = {}) =>
       byId("body").querySelectorAll(".peaks-row")[row].dispatchEvent(new MouseEvent("click", { bubbles: true, ...init }));
+    const rowsBefore = [...byId("body").querySelectorAll(".peaks-row")];
     click(0);
     expect(analysisState.minmaxSelected).toEqual([0]);
+    // A click moves the highlight; it does not rebuild up to 1000 rows.
+    expect([...byId("body").querySelectorAll(".peaks-row")]).toEqual(rowsBefore);
+    expect(rowsBefore[0].getAttribute("aria-pressed")).toBe("true");
+    expect(rowsBefore[1].getAttribute("aria-pressed")).toBe("false");
     click(2, { shiftKey: true });
     expect(analysisState.minmaxSelected).toEqual([0, 1, 2]);
     click(1, { metaKey: true });
