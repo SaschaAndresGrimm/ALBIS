@@ -1,7 +1,15 @@
 import { describe, expect, it, vi } from "vitest";
 import { createFrameSumController } from "../modules/frame_sum_controller.js";
 
-function setup(stateOverrides = {}) {
+function memoryStorage(initial = {}) {
+  const items = new Map(Object.entries(initial));
+  return {
+    getItem: (key) => (items.has(key) ? items.get(key) : null),
+    setItem: (key, value) => items.set(key, String(value)),
+  };
+}
+
+function setup(stateOverrides = {}, storage = memoryStorage()) {
   document.body.innerHTML = `
     <div id="sum-wrap" class="is-hidden"><button id="sum" type="button"></button></div>
     <select id="step"></select>
@@ -39,6 +47,7 @@ function setup(stateOverrides = {}) {
     },
     callbacks: { setFrameStep },
     core,
+    storage,
   });
   controller.sync();
   const popover = () => el("sum-wrap").querySelector(".frame-sum-popover");
@@ -167,5 +176,37 @@ describe("the footer pill and the keys", () => {
     const { state, controller } = setup({ autoload: { mode: "simplon" } });
     expect(controller.stepFrameSum(1)).toBe(false);
     expect(state.frameSum).toBe(1);
+  });
+});
+
+describe("the sum is remembered for the next start", () => {
+  it("keeps the count and Sum or Mean as they are chosen", () => {
+    const storage = memoryStorage();
+    const { controller } = setup({}, storage);
+    controller.setFrameSum(10);
+    controller.setFrameSumOp("mean");
+    expect(JSON.parse(storage.getItem("albis.frameSum"))).toEqual({ sum: 10, op: "mean" });
+    controller.setFrameSum(1);
+    expect(JSON.parse(storage.getItem("albis.frameSum"))).toEqual({ sum: 1, op: "mean" });
+  });
+
+  it("starts with the remembered sum, the step following it", () => {
+    const storage = memoryStorage({ "albis.frameSum": JSON.stringify({ sum: 10, op: "mean" }) });
+    const { state, el } = setup({}, storage);
+    expect(state.frameSum).toBe(10);
+    expect(state.frameSumOp).toBe("mean");
+    expect(state.step).toBe(10);
+    expect(el("step").value).toBe("10");
+    expect(el("sum").textContent).toBe("frame_sum.option.mean ▾");
+  });
+
+  it("starts with a single frame when nothing, or nothing readable, is stored", () => {
+    expect(setup({}, memoryStorage()).state.frameSum).toBe(1);
+    expect(setup({}, memoryStorage({ "albis.frameSum": "{not json" })).state.frameSum).toBe(1);
+    const broken = { getItem: () => { throw new Error("blocked"); }, setItem: () => { throw new Error("blocked"); } };
+    const { state, controller } = setup({}, broken);
+    expect(state.frameSum).toBe(1);
+    controller.setFrameSum(5);
+    expect(state.frameSum).toBe(5);
   });
 });

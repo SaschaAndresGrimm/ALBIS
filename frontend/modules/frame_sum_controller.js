@@ -4,8 +4,9 @@
  * Owns `state.frameSum` and `state.frameSumOp`, the button beside the frame
  * number ("1 frame", "Sum 5", "Mean 5"), its popover (the count, presets,
  * Sum or Mean, and back to a single frame), the footer pill that says a sum
- * is on screen and opens the popover, and `[` / `]`. The window, the query
- * and the step rule are pure helpers in frame_sum_utils.js.
+ * is on screen and opens the popover, and `[` / `]`. The last sum chosen is
+ * remembered in `storage` and in effect again at the next start. The window,
+ * the query and the step rule are pure helpers in frame_sum_utils.js.
  *
  * The popover is built here rather than in index.html: the page is at its
  * size limit, and nothing but this control uses it.
@@ -15,6 +16,7 @@ import { t } from "./i18n.js";
 import { attachNumberStepper } from "./number_stepper.js";
 import {
   FRAME_SUM_PRESETS,
+  FRAME_SUM_STORAGE_KEY,
   MAX_FRAME_SUM,
   activeFrameSum,
   frameSumAvailableFor,
@@ -22,11 +24,13 @@ import {
   nextFrameSum,
   normalizeFrameSum,
   normalizeFrameSumOp,
+  parseStoredFrameSum,
+  serializeFrameSum,
   stepForFrameSum,
   stepOptionsFor,
 } from "./frame_sum_utils.js";
 
-export function createFrameSumController({ state, elements, callbacks, core }) {
+export function createFrameSumController({ state, elements, callbacks, core, storage = globalThis.localStorage }) {
   const { frameSumWrap, frameSumButton, footerFrameSum, frameStep, toolbarMoreStep } = elements;
   const { setFrameStep } = callbacks;
 
@@ -191,6 +195,24 @@ export function createFrameSumController({ state, elements, callbacks, core }) {
     }
   }
 
+  function remember(sum, op) {
+    try {
+      storage?.setItem(FRAME_SUM_STORAGE_KEY, serializeFrameSum(sum, op));
+    } catch {
+      // Storage full or blocked: the sum still applies, only the next start forgets it.
+    }
+  }
+
+  /** The remembered sum, or null when there is none to apply. */
+  function recall() {
+    try {
+      const text = storage?.getItem(FRAME_SUM_STORAGE_KEY);
+      return text ? parseStoredFrameSum(text) : null;
+    } catch {
+      return null;
+    }
+  }
+
   function reloadFrame() {
     if (!state.hasFrame || !frameSumAvailableFor(state)) return;
     core.framePlayback?.requestFrame(state.frameIndex);
@@ -204,6 +226,7 @@ export function createFrameSumController({ state, elements, callbacks, core }) {
       return;
     }
     state.frameSum = next;
+    remember(next, state.frameSumOp);
     const step = stepForFrameSum(state.step, previous, next);
     state.step = step;
     syncStepOptions();
@@ -217,6 +240,7 @@ export function createFrameSumController({ state, elements, callbacks, core }) {
     const next = normalizeFrameSumOp(value);
     if (next === normalizeFrameSumOp(state.frameSumOp)) return;
     state.frameSumOp = next;
+    remember(state.frameSum, next);
     sync();
     core.chromeToolbar?.updateToolbar();
     if (normalizeFrameSum(state.frameSum) > 1) reloadFrame();
@@ -227,6 +251,15 @@ export function createFrameSumController({ state, elements, callbacks, core }) {
     if (!frameSumAvailableFor(state)) return false;
     setFrameSum(nextFrameSum(state.frameSum, direction));
     return true;
+  }
+
+  // Before the first file opens, so it opens with the sum; the step follows
+  // the sum as on any change, so playback goes window by window.
+  const remembered = recall();
+  if (remembered) {
+    state.frameSumOp = remembered.op;
+    state.step = stepForFrameSum(state.step, state.frameSum, remembered.sum);
+    state.frameSum = remembered.sum;
   }
 
   syncStepOptions();

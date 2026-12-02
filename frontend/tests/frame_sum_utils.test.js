@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
+  parseStoredFrameSum,
+  serializeFrameSum,
   FRAME_STEP_OPTIONS,
   FRAME_SUM_PRESETS,
   nextFrameSum,
@@ -104,5 +106,17 @@ describe("[ and ]", () => {
     expect(nextFrameSum(100, 1)).toBe(200);
     expect(nextFrameSum(1000, 1)).toBe(1000);
     expect(nextFrameSum(1, -1)).toBe(1);
+  });
+});
+
+describe("the remembered sum", () => {
+  it("reads back what was written", () => {
+    expect(parseStoredFrameSum(serializeFrameSum(10, "mean"))).toEqual({ sum: 10, op: "mean" });
+  });
+
+  it("is a single frame summed when nothing usable is stored", () => {
+    expect(parseStoredFrameSum(null)).toEqual({ sum: 1, op: "sum" });
+    expect(parseStoredFrameSum("{oops")).toEqual({ sum: 1, op: "sum" });
+    expect(parseStoredFrameSum('{"sum":5000,"op":"max"}')).toEqual({ sum: 1000, op: "sum" });
   });
 });

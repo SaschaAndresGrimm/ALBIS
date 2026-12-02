@@ -130,7 +130,9 @@ change), and every statistic, profile and pixel value is that of the combined
 image. Gaps and defective pixels stay masked, also the -1 and -2 of a PILATUS
 CBF. At the end of the series the last window holds the frames left. This
 works for frames in one HDF5 file and for a series of one file per frame (CBF,
-TIFF, EDF), not for a live detector. To write a sum to a file, use
+TIFF, EDF), not for a live detector. ALBIS remembers the count and **Sum** or
+**Mean** for the next start, so finely sliced data opens summed the way you
+last looked at it. To write a sum to a file, use
 [Combine frames](#combine-frames).
 
 ### 5. Make the spots easier to see

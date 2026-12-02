@@ -140,3 +140,23 @@ export function frameSumNameTag(sum, op) {
   const count = normalizeFrameSum(sum);
   return count > 1 ? `_${normalizeFrameSumOp(op)}${count}` : "";
 }
+
+// The sum and Sum/Mean last chosen are kept per browser, like the theme.
+// Fine-sliced data looks empty frame by frame, so whoever sums 10 frames had
+// to set it again after every start of ALBIS.
+export const FRAME_SUM_STORAGE_KEY = "albis.frameSum";
+
+/** The remembered `{ sum, op }` from its stored text; a single frame if unreadable. */
+export function parseStoredFrameSum(text) {
+  try {
+    const stored = JSON.parse(text || "null");
+    return { sum: normalizeFrameSum(stored?.sum), op: normalizeFrameSumOp(stored?.op) };
+  } catch {
+    return { sum: 1, op: "sum" };
+  }
+}
+
+/** The text that remembers a sum and Sum/Mean. */
+export function serializeFrameSum(sum, op) {
+  return JSON.stringify({ sum: normalizeFrameSum(sum), op: normalizeFrameSumOp(op) });
+}

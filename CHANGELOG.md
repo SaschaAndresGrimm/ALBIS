@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed
+
+- **ALBIS remembers the Sum setting for the next start.** The count chosen next to the frame number (**Sum 10**, say) and **Sum** or **Mean** are in effect again after ALBIS or the page is restarted, and the step follows the sum as before. Finely sliced data shows little frame by frame, so anyone who always looks at it 5 or 10 frames at a time had to set the sum again at every start. **Single frame** turns it off, and that is remembered too. The setting is kept per browser, like the theme.
+
 ## [0.50.1] - 2026-12-02
 
 ### Changed
