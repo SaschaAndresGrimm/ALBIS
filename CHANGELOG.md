@@ -7,6 +7,8 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.50.2] - 2026-12-03
+
 ### Added
 
 - **The 3D View can open in a window of its own, as large as the screen.** A new button in the 3D View's title opens the view in a separate window, which keeps following the box, the frame, the contrast and the colour map of the main window. In the side panel the view could only be made taller, never wider than the panel; anyone used to adxv's large 3-D window can now put the view on a second screen and keep moving the box over the image. The main window sends the window what to show, so nothing is loaded twice and it also works for live streams. **Bring back** in the panel, or closing the window, returns the view to the panel. Wire mesh and Log height are shared between the two.
@@ -2147,7 +2149,8 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 - Backend/frontend architecture and tests expanded as part of the `0.7` to `0.8` refactoring track.
 
-[Unreleased]: https://github.com/SaschaAndresGrimm/ALBIS/compare/v0.50.1...HEAD
+[Unreleased]: https://github.com/SaschaAndresGrimm/ALBIS/compare/v0.50.2...HEAD
+[0.50.2]: https://github.com/SaschaAndresGrimm/ALBIS/compare/v0.50.1...v0.50.2
 [0.50.1]: https://github.com/SaschaAndresGrimm/ALBIS/compare/v0.50.0...v0.50.1
 [0.50.0]: https://github.com/SaschaAndresGrimm/ALBIS/compare/v0.49.1...v0.50.0
 [0.49.1]: https://github.com/SaschaAndresGrimm/ALBIS/compare/v0.49.0...v0.49.1
