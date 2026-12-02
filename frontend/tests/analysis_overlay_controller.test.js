@@ -146,6 +146,39 @@ describe("analysis_overlay_controller", () => {
     expect(peaksSummaryEl.textContent).toContain("Active");
   });
 
+  it("moves the selection on a click without rebuilding the rows", async () => {
+    vi.resetModules();
+    global.fetch = buildFetchMock();
+    const i18n = await import("../modules/i18n.js");
+    await i18n.initializeI18n({ backendLanguage: "en" });
+    const { createAnalysisOverlayController } = await import("../modules/analysis_overlay_controller.js");
+
+    const peaks = [1, 2, 3, 4].map((n) => ({ x: n, y: n, intensity: n, snr: 5, resolution: null }));
+    const { controller, analysisState, peaksBody } = buildController(
+      createAnalysisOverlayController,
+      { isLoading: false },
+      { peaks },
+    );
+    controller.renderPeakList();
+    const rows = [...peaksBody.querySelectorAll(".peaks-row")];
+    expect(rows).toHaveLength(4);
+
+    rows[1].click();
+    expect(analysisState.selectedPeaks).toEqual([1]);
+    expect([...peaksBody.querySelectorAll(".peaks-row")]).toEqual(rows);
+    expect(rows.map((r) => r.classList.contains("is-selected"))).toEqual([false, true, false, false]);
+    expect(rows[1].getAttribute("aria-pressed")).toBe("true");
+
+    rows[3].dispatchEvent(new MouseEvent("click", { bubbles: true, shiftKey: true }));
+    expect(analysisState.selectedPeaks).toEqual([1, 2, 3]);
+    expect(rows.map((r) => r.getAttribute("aria-pressed"))).toEqual(["false", "true", "true", "true"]);
+
+    rows[1].click(); // a plain click on a row of a multiple selection selects just it
+    rows[1].click(); // and again clears it
+    expect(analysisState.selectedPeaks).toEqual([]);
+    expect(rows.every((r) => !r.classList.contains("is-selected"))).toBe(true);
+  });
+
   it("rejects lone hot pixels and reports sub-pixel centroids", async () => {
     vi.resetModules();
     global.fetch = buildFetchMock();

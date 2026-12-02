@@ -23,6 +23,7 @@
 import { onLanguageChange, t } from "./i18n.js";
 import { setControlAvailability } from "./control_availability.js";
 import { buildCsvTable, csvProvenanceLines } from "./csv_export_utils.js";
+import { nextPeakSelection } from "./peak_finder_utils.js";
 import { clampMinMaxCount, findExtremePixels, normalizeMinMaxMode, parseMinMaxCutoff } from "./minmax_finder_utils.js";
 
 const KIND_GLYPH = { max: "▲", min: "▼" };
@@ -152,28 +153,33 @@ export function createMinMaxFinderController({ core, state, analysisState, eleme
     return empty;
   }
 
-  // The Peak Finder's selection: click picks one (or clears it when it is the
-  // only one picked), Shift adds the range from the last click, Cmd/Ctrl
-  // toggles one.
+  // Mark the rows of the selected pixels, leaving the rows themselves alone: up
+  // to 1000 of them, and a click only moves the highlight.
+  function syncRowSelection() {
+    if (!minmaxBody) return;
+    const selected = new Set(analysisState.minmaxSelected);
+    minmaxBody.querySelectorAll(".peaks-row").forEach((row, idx) => {
+      const on = selected.has(idx);
+      row.classList.toggle("is-selected", on);
+      row.setAttribute("aria-pressed", String(on));
+    });
+  }
+
+  // The Peak Finder's selection rules (`nextPeakSelection`): click picks one
+  // (or clears it when it is the only one picked), Shift adds the range from
+  // the last click, Cmd/Ctrl toggles one.
   function select(idx, event) {
-    const selected = analysisState.minmaxSelected;
-    const anchor = analysisState.minmaxSelectionAnchor;
-    if (event.shiftKey && Number.isInteger(anchor) && anchor < analysisState.minmaxFound.length) {
-      const start = Math.min(anchor, idx);
-      analysisState.minmaxSelected = Array.from({ length: Math.abs(anchor - idx) + 1 }, (_, i) => start + i);
-    } else if (event.metaKey || event.ctrlKey) {
-      analysisState.minmaxSelected = selected.includes(idx)
-        ? selected.filter((value) => value !== idx)
-        : [...selected, idx].sort((a, b) => a - b);
-      analysisState.minmaxSelectionAnchor = idx;
-    } else if (selected.length === 1 && selected[0] === idx) {
-      analysisState.minmaxSelected = [];
-      analysisState.minmaxSelectionAnchor = null;
-    } else {
-      analysisState.minmaxSelected = [idx];
-      analysisState.minmaxSelectionAnchor = idx;
-    }
-    render();
+    const next = nextPeakSelection({
+      selected: analysisState.minmaxSelected,
+      anchor: analysisState.minmaxSelectionAnchor,
+      idx,
+      count: analysisState.minmaxFound.length,
+      shift: event.shiftKey,
+      toggle: event.metaKey || event.ctrlKey,
+    });
+    analysisState.minmaxSelected = next.selected;
+    analysisState.minmaxSelectionAnchor = next.anchor;
+    syncRowSelection();
     core.overlayRender.schedulePeakOverlay();
   }
 
