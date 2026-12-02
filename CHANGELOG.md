@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- **The 3D View can open in a window of its own, as large as the screen.** A new button in the 3D View's title opens the view in a separate window, which keeps following the box, the frame, the contrast and the colour map of the main window. In the side panel the view could only be made taller, never wider than the panel; anyone used to adxv's large 3-D window can now put the view on a second screen and keep moving the box over the image. The main window sends the window what to show, so nothing is loaded twice and it also works for live streams. **Bring back** in the panel, or closing the window, returns the view to the panel. Wire mesh and Log height are shared between the two.
+
 ### Changed
 
 - **ALBIS remembers the Sum setting for the next start.** The count chosen next to the frame number (**Sum 10**, say) and **Sum** or **Mean** are in effect again after ALBIS or the page is restarted, and the step follows the sum as before. Finely sliced data shows little frame by frame, so anyone who always looks at it 5 or 10 frames at a time had to set the sum again at every start. **Single frame** turns it off, and that is remembered too. The setting is kept per browser, like the theme.

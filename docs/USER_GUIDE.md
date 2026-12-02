@@ -473,6 +473,17 @@ Four plots accompany the region:
   high as its highest pixel; the note under the view gives the block size.
   Gaps and defective pixels lie flat in their mask colours, saturated pixels
   stand at the top. The view needs WebGL2.
+
+  To see it larger, click the window button in its title (between **↺** and
+  the PNG export): the view opens in a window of its own, which you can make
+  as large as a screen or move to a second one. It keeps following the box,
+  the frame, the contrast and the colour map of the main window, so you can
+  go on moving the box over the image and watch the peak in the large window.
+  Meanwhile the card in the panel only says **Shown in its own window**;
+  **Bring back**, closing the window or unticking **3D View** puts the view
+  back in the panel. If nothing opens, the browser blocked the window: allow
+  pop-ups for ALBIS. If the main window is closed or reloaded, the 3D window
+  says so and has to be opened again from there.
 - **ROI Histogram** — the value distribution, with automatic or fixed bins and
   a log count axis (on at first; switch it off in the plot's settings). It is
   off at first: tick the box in its title, under the profiles, and the plot

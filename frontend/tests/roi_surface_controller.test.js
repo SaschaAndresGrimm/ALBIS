@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 vi.mock("../modules/i18n.js", () => ({
   t: (key, vars) => (vars ? `${key} ${JSON.stringify(vars)}` : key),
   applyI18nToDom: () => {},
+  getLanguage: () => "en",
 }));
 
 const renderer = vi.hoisted(() => ({ current: null }));
@@ -10,13 +11,43 @@ vi.mock("../modules/roi_surface_renderer.js", () => ({
   createSurfaceRenderer: () => renderer.current,
 }));
 
+const toast = vi.hoisted(() => ({ notifyWarning: vi.fn() }));
+vi.mock("../modules/toast.js", () => toast);
+
 import { createRoiSurfaceController } from "../modules/roi_surface_controller.js";
 
 function fakeRenderer() {
   return { setGeometry: vi.fn(), setColors: vi.fn(), draw: vi.fn() };
 }
 
-function setup({ roi = {}, frame = {} } = {}) {
+/** A stand-in for surface_window_link.js: opens when told, records what it was sent. */
+function fakeLink() {
+  const link = { opened: false, ready: false, scenes: [], hooks: null };
+  link.open = vi.fn(() => {
+    link.opened = true;
+    return true;
+  });
+  link.close = vi.fn(() => {
+    link.opened = false;
+    link.ready = false;
+    link.hooks.onChange(false);
+  });
+  link.isOpen = () => link.ready;
+  link.sendScene = vi.fn((scene) => link.scenes.push(scene));
+  // The window loaded and said so.
+  link.becomeReady = () => {
+    link.ready = true;
+    link.hooks.onChange(true);
+    link.hooks.onReady();
+  };
+  link.windowClosed = () => {
+    link.ready = false;
+    link.hooks.onChange(false);
+  };
+  return link;
+}
+
+function setup({ roi = {}, frame = {}, link = null } = {}) {
   document.body.innerHTML = `<div class="roi-plots"><div id="hist"></div></div>`;
   const anchor = document.getElementById("hist");
   const width = 8;
@@ -43,7 +74,11 @@ function setup({ roi = {}, frame = {} } = {}) {
     hideTooltip: vi.fn(),
     exportPng: vi.fn(),
   };
-  const controller = createRoiSurfaceController({ state, roiState, elements: { anchor }, callbacks });
+  const createWindowLink = (hooks) => {
+    if (link) link.hooks = hooks;
+    return link;
+  };
+  const controller = createRoiSurfaceController({ state, roiState, elements: { anchor }, callbacks, createWindowLink });
   return { controller, state, roiState, callbacks, card: controller.card };
 }
 
@@ -205,5 +240,104 @@ describe("ROI 3D view", () => {
     const { card, callbacks } = setup();
     card.querySelector("[data-surface-png]").click();
     expect(callbacks.exportPng).toHaveBeenCalled();
+  });
+
+  describe("in its own window", () => {
+    async function popOut() {
+      localStorage.setItem("albis.roiSurface", JSON.stringify({ open: true }));
+      const link = fakeLink();
+      const ctx = setup({ link });
+      ctx.controller.update();
+      await flush();
+      ctx.card.querySelector("[data-surface-window]").click();
+      link.becomeReady();
+      return { ...ctx, link };
+    }
+
+    it("sends the window the box's grid and colours, with what it was measured on", async () => {
+      const { link, controller, card } = await popOut();
+      expect(link.open).toHaveBeenCalled();
+      expect(controller.inWindow).toBe(true);
+      const scene = link.scenes.at(-1);
+      expect(scene.grid).toBe(controller.grid);
+      expect(scene.colors).toHaveLength(4 * 3 * 4);
+      expect(scene.filename).toMatch(/_3d_view\.png$/);
+      expect(scene.language).toBe("en");
+      // The card folds to the line that says where the view went.
+      expect(card.classList.contains("is-in-window")).toBe(true);
+      expect(card.classList.contains("is-collapsed")).toBe(false);
+    });
+
+    it("stops drawing on the card while the window shows it", async () => {
+      const { controller, roiState } = await popOut();
+      renderer.current.draw.mockClear();
+      roiState.end = { x: 5, y: 4 };
+      controller.update();
+      await flush();
+      expect(renderer.current.draw).not.toHaveBeenCalled();
+    });
+
+    it("sends again when the box moves or the contrast changes, and not when nothing did", async () => {
+      const { link, controller, roiState } = await popOut();
+      const count = link.scenes.length;
+      controller.update();
+      expect(link.scenes).toHaveLength(count);
+      roiState.end = { x: 5, y: 4 };
+      controller.update();
+      expect(link.scenes).toHaveLength(count + 1);
+      controller.refresh();
+      expect(link.scenes).toHaveLength(count + 2);
+    });
+
+    it("keeps measuring for the window while the card is folded", async () => {
+      localStorage.setItem("albis.roiSurface", JSON.stringify({ open: false }));
+      const link = fakeLink();
+      const { controller } = setup({ link });
+      controller.openWindow();
+      link.becomeReady();
+      expect(controller.grid).toBeTruthy();
+      expect(link.scenes.at(-1).grid).toBe(controller.grid);
+    });
+
+    it("tells the window to show nothing when the ROI is no longer a box", async () => {
+      const { link, controller, roiState, card } = await popOut();
+      roiState.mode = "line";
+      controller.update();
+      expect(link.scenes.at(-1).grid).toBeNull();
+      expect(card.classList.contains("is-hidden")).toBe(true);
+    });
+
+    it("comes back to the card when the window closes, with the window's options", async () => {
+      const { link, controller, card } = await popOut();
+      localStorage.setItem("albis.roiSurface", JSON.stringify({ open: true, wire: true }));
+      link.windowClosed();
+      await flush();
+      expect(controller.inWindow).toBe(false);
+      expect(card.classList.contains("is-in-window")).toBe(false);
+      expect(card.querySelector("[data-surface-wire]").checked).toBe(true);
+      expect(renderer.current.draw).toHaveBeenLastCalledWith(expect.objectContaining({ wire: true }));
+    });
+
+    it("closes the window from the card: Bring back, or the card switched off", async () => {
+      const first = await popOut();
+      first.card.querySelector("[data-surface-back]").click();
+      expect(first.link.close).toHaveBeenCalled();
+      expect(first.controller.inWindow).toBe(false);
+
+      const second = await popOut();
+      const toggle = second.card.querySelector("[data-surface-toggle]");
+      toggle.checked = false;
+      toggle.dispatchEvent(new Event("change"));
+      expect(second.link.close).toHaveBeenCalled();
+      expect(second.card.classList.contains("is-collapsed")).toBe(true);
+    });
+
+    it("says so when the browser blocks the window", async () => {
+      const link = fakeLink();
+      link.open = vi.fn(() => false);
+      const { controller } = setup({ link });
+      controller.openWindow();
+      expect(toast.notifyWarning).toHaveBeenCalledWith("roi.surface.window_blocked");
+    });
   });
 });

@@ -57,6 +57,10 @@ Related docs: [Developer Guide](DEVELOPER_GUIDE.md) · [Architecture](ARCHITECTU
   - The ROI histogram's bins: whole-number widths for whole-number data, binned from the level bands' table of counts, the range the plot opens on (without the far 0.1 % tails), and the pixels a view leaves out.
 - `frontend/modules/roi_surface_controller.js` + `frontend/modules/roi_surface_engine.js` + `frontend/modules/roi_surface_renderer.js`:
   - The box ROI's 3D view: the card (built in JS, created by `roi_stats_controller.js`), its pure grid, mesh and camera maths (blocks of the highest pixel for large boxes), and the WebGL2 drawing.
+- `frontend/modules/roi_surface_view.js`:
+  - The 3D view's canvas, shared by the card and the 3D window: camera, mouse and keys, drawing a grid with its colours, and the stored Wire mesh / Log height.
+- `frontend/surface.html` + `frontend/modules/surface_window.js` + `frontend/modules/surface_window_link.js` + `frontend/modules/surface_window_utils.js`:
+  - The 3D view in a window of its own: the page, the main window's end of the link (opens the window, sends it the grid and colours over a BroadcastChannel), and the pure message format with its checks.
 - `frontend/modules/roi_plot_png_utils.js`:
   - One ROI plot as a PNG: its file name, the caption saying what it was measured on, and the picture with title and caption above the plot (saved by `roi_plot_controller.js`).
 - `frontend/modules/plot_tick_utils.js`:

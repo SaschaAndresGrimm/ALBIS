@@ -507,3 +507,74 @@
 .roi-surface-note:empty {
   display: none;
 }
+
+/* The 3D view in its own window (surface_window_link.js): the card folds to
+   one line that says so, with the way back. */
+.roi-surface-elsewhere {
+  display: none;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-base);
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+#roi-surface-plot.is-in-window {
+  height: auto;
+}
+
+#roi-surface-plot.is-in-window .roi-surface-elsewhere {
+  display: flex;
+}
+
+#roi-surface-plot.is-in-window .roi-plot-actions,
+#roi-surface-plot.is-in-window .roi-surface-options,
+#roi-surface-plot.is-in-window .roi-surface-stage,
+#roi-surface-plot.is-in-window .roi-surface-note,
+#roi-surface-plot.is-in-window .roi-resize-handle {
+  display: none;
+}
+
+/* A second window on a phone is a second tab, nothing larger. */
+@media (hover: none) and (pointer: coarse) {
+  #roi-surface-plot [data-surface-window] {
+    display: none;
+  }
+}
+
+/* surface.html: the same card, as large as its window. */
+body.surface-window {
+  background: var(--surface-0);
+}
+
+.roi-plot.surface-window-card {
+  box-sizing: border-box;
+  height: 100%;
+  padding: var(--space-base);
+  border: 0;
+  border-radius: 0;
+  background: var(--surface-0);
+}
+
+.surface-window-card .roi-plot-header {
+  align-items: center;
+  gap: var(--space-base);
+  margin-bottom: 4px;
+  cursor: default;
+}
+
+.surface-window-card .roi-plot-header .roi-plot-title {
+  flex: 0 0 auto;
+  font-size: var(--font-size-md);
+}
+
+.surface-window-caption {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}

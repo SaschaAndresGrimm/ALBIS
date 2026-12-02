@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>3D View · ALBIS</title>
+    <!-- The 3D view in its own window, opened from the 3D card in the main
+         window (modules/surface_window.js). The theme before the first paint,
+         as in index.html. -->
+    <script>(() => { try { const pref = localStorage.getItem("albis.theme") || "dark"; const light = pref === "light" || (pref === "system" && matchMedia("(prefers-color-scheme: light)").matches); document.documentElement.dataset.theme = light ? "light" : "dark"; } catch { document.documentElement.dataset.theme = "dark"; } })();</script>
+    <link rel="icon" type="image/png" sizes="32x32" href="assets/icon_32x32.png" />
+    <link rel="stylesheet" href="style.css" />
+    <link rel="stylesheet" href="styles/08-controls.css" />
+    <link rel="stylesheet" href="styles/10-roi.css" />
+  </head>
+  <body class="surface-window">
+    <main class="roi-plot surface-window-card" data-surface-window>
+      <div class="roi-plot-header">
+        <span class="roi-plot-title" data-i18n="analysis.roi.plot.surface">3D View</span>
+        <span class="surface-window-caption" data-surface-caption></span>
+        <div class="roi-plot-actions">
+          <button type="button" class="roi-plot-icon-btn" data-surface-reset title="Reset the view" aria-label="Reset the view" data-i18n-title="roi.surface.reset" data-i18n-aria-label="roi.surface.reset">↺</button>
+          <button type="button" class="roi-plot-icon-btn" data-surface-png title="Export plot as PNG" aria-label="Export plot as PNG" data-i18n-title="roi.plot.export_png" data-i18n-aria-label="roi.plot.export_png"><svg class="roi-plot-png-icon" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="M8 1.75v9M4 7l4 4 4-4M2.5 14h11" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" /></svg></button>
+        </div>
+      </div>
+      <div class="roi-surface-options">
+        <label class="checkbox"><input type="checkbox" data-surface-wire /><span data-i18n="roi.surface.wire">Wire mesh</span></label>
+        <label class="checkbox"><input type="checkbox" data-surface-log /><span data-i18n="roi.surface.log">Log height</span></label>
+      </div>
+      <div class="roi-surface-stage">
+        <canvas class="roi-surface-canvas" tabindex="0" role="img" aria-label="3D view of the box ROI" data-i18n-aria-label="roi.surface.canvas_label"></canvas>
+        <div class="roi-surface-message" aria-live="polite"></div>
+        <div class="roi-tooltip" aria-hidden="true"></div>
+      </div>
+      <div class="roi-surface-note" aria-live="polite"></div>
+    </main>
+    <script type="module">
+      import { startSurfaceWindow } from "./modules/surface_window.js";
+      startSurfaceWindow();
+    </script>
+  </body>
+</html>
