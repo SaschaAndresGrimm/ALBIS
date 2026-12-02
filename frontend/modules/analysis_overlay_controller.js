@@ -3,7 +3,12 @@
  */
 
 import { t } from "./i18n.js";
-import { clampPeakCount, createTopScorePool, peakCandidateLimit } from "./peak_finder_utils.js";
+import {
+  clampPeakCount,
+  createPeakBackgroundIndex,
+  createTopScorePool, nextPeakSelection,
+  peakCandidateLimit,
+} from "./peak_finder_utils.js";
 import {
   applyGeometryOverrides,
   braggDSpacing,
@@ -312,6 +317,17 @@ export function createAnalysisOverlayController({
     );
   }
 
+  // Mark the rows of the selected peaks, leaving the rows themselves alone.
+  function syncPeakRowSelection() {
+    if (!peaksBody) return;
+    const selected = new Set(analysisState.selectedPeaks);
+    peaksBody.querySelectorAll(".peaks-row").forEach((row, idx) => {
+      const on = selected.has(idx);
+      row.classList.toggle("is-selected", on);
+      row.setAttribute("aria-pressed", String(on));
+    });
+  }
+
   function renderPeakList() {
     if (!peaksBody) return;
     // Playback can start loading the next frame before the deferred peak-finder
@@ -369,33 +385,21 @@ export function createAnalysisOverlayController({
       );
       row.innerHTML = `<span>${idx + 1}</span><span>${formatCoord(peak.x)}</span><span>${formatCoord(peak.y)}</span><span>${formatStat(peak.intensity)}</span><span>${snrText}</span><span>${resText}</span>`;
       row.addEventListener("click", (event) => {
-        const anchor = analysisState.peakSelectionAnchor;
-        if (event.shiftKey && Number.isInteger(anchor) && anchor >= 0 && anchor < analysisState.peaks.length) {
-          const start = Math.min(anchor, idx);
-          const end = Math.max(anchor, idx);
-          const range = [];
-          for (let i = start; i <= end; i += 1) {
-            range.push(i);
-          }
-          analysisState.selectedPeaks = range;
-        } else if (event.metaKey || event.ctrlKey) {
-          if (analysisState.selectedPeaks.includes(idx)) {
-            analysisState.selectedPeaks = analysisState.selectedPeaks.filter((v) => v !== idx);
-          } else {
-            analysisState.selectedPeaks = [...analysisState.selectedPeaks, idx].sort((a, b) => a - b);
-          }
-          analysisState.peakSelectionAnchor = idx;
-        } else if (isSelected && analysisState.selectedPeaks.length === 1) {
-          analysisState.selectedPeaks = [];
-          analysisState.peakSelectionAnchor = null;
-        } else {
-          analysisState.selectedPeaks = [idx];
-          analysisState.peakSelectionAnchor = idx;
-        }
+        const next = nextPeakSelection({
+          selected: analysisState.selectedPeaks,
+          anchor: analysisState.peakSelectionAnchor,
+          idx,
+          count: analysisState.peaks.length,
+          shift: event.shiftKey,
+          toggle: event.metaKey || event.ctrlKey,
+        });
+        analysisState.selectedPeaks = next.selected;
+        analysisState.peakSelectionAnchor = next.anchor;
         if (!Number.isInteger(analysisState.peakSelectionAnchor) && analysisState.selectedPeaks.length) {
           analysisState.peakSelectionAnchor = idx;
         }
-        renderPeakList();
+        // Only the highlight changes: do not rebuild up to 2000 rows for it.
+        syncPeakRowSelection();
         core.overlayRender.schedulePeakOverlay();
       });
       peaksBody.appendChild(row);
@@ -426,56 +430,6 @@ export function createAnalysisOverlayController({
   const PEAK_SHOULDER_SIGMA = 3;
   const PEAK_SHOULDER_MIN_COUNTS = 3;
 
-  // Build a padded summed-area table (integral image) so the sum/count over any
-  // rectangle is four lookups regardless of window size. Invalid pixels (masked,
-  // saturated, non-finite) contribute zero to both the value sum and the pixel
-  // count, so the background mean is computed only over real measurements.
-  // Returns null if the scratch buffers cannot be allocated (very large frames),
-  // in which case the caller falls back to ranking by absolute intensity.
-  function buildPeakIntegralImages(data, width, height, shouldIgnorePixel) {
-    const w1 = width + 1;
-    const h1 = height + 1;
-    let sum;
-    let count;
-    try {
-      sum = new Float64Array(w1 * h1);
-      count = new Uint32Array(w1 * h1);
-    } catch {
-      return null;
-    }
-    for (let y = 0; y < height; y += 1) {
-      const rowOff = y * width;
-      const prevRow = y * w1;
-      const curRow = (y + 1) * w1;
-      for (let x = 0; x < width; x += 1) {
-        const idx = rowOff + x;
-        const v = data[idx];
-        let value = 0;
-        let valid = 0;
-        if (Number.isFinite(v) && !shouldIgnorePixel(idx)) {
-          value = v;
-          valid = 1;
-        }
-        const col = x + 1;
-        sum[curRow + col] = value + sum[curRow + x] + sum[prevRow + col] - sum[prevRow + x];
-        count[curRow + col] = valid + count[curRow + x] + count[prevRow + col] - count[prevRow + x];
-      }
-    }
-    const w = w1;
-    // Inclusive rectangle [x0..x1] x [y0..y1], clamped to the image bounds.
-    const rectSum = (table, x0, y0, x1, y1) => {
-      const ax = x0 < 0 ? 0 : x0;
-      const ay = y0 < 0 ? 0 : y0;
-      const bx = (x1 >= width ? width - 1 : x1) + 1;
-      const by = (y1 >= height ? height - 1 : y1) + 1;
-      return table[by * w + bx] - table[ay * w + bx] - table[by * w + ax] + table[ay * w + ax];
-    };
-    return {
-      valueSum: (x0, y0, x1, y1) => rectSum(sum, x0, y0, x1, y1),
-      pixelCount: (x0, y0, x1, y1) => rectSum(count, x0, y0, x1, y1),
-    };
-  }
-
   /**
    * Spot finder. `frame` defaults to the frame on screen; the GIF exporter
    * passes each frame it fetches instead, so exported markers belong to the
@@ -502,6 +456,10 @@ export function createAnalysisOverlayController({
     const satMaskEnabled = Boolean(state.maskSaturatedEnabled);
     const satMax = getActiveSaturationMax();
 
+    // Most frames have neither a mask nor a saturation limit in play. The test
+    // is then always false, and calling it for every pixel and every neighbour
+    // of a 16-megapixel frame was a third of the scan, so it is skipped.
+    const filtersPixels = Boolean(mask) || satMaskEnabled;
     const shouldIgnorePixel = (index) => {
       if (mask && (mask[index] & peakBadMaskBits)) return true;
       if (satMaskEnabled && isSaturatedValue(data[index], satMax)) return true;
@@ -514,7 +472,7 @@ export function createAnalysisOverlayController({
     // genuine but faint reflections. The integral images make this test O(1) per
     // candidate, keeping the whole pass linear in the number of pixels.
     const snrThreshold = Number.isFinite(minSnr) && minSnr > 0 ? minSnr : 0;
-    const integrals = snrThreshold > 0 ? buildPeakIntegralImages(data, width, height, shouldIgnorePixel) : null;
+    const integrals = snrThreshold > 0 ? createPeakBackgroundIndex(data, width, height, filtersPixels ? shouldIgnorePixel : null) : null;
 
     // Local background mean from the annulus (outer box minus inner guard box).
     // Returns NaN when there is too little valid background to trust, or when no
@@ -620,7 +578,7 @@ export function createAnalysisOverlayController({
     // it can never win the local-maximum comparison.
     const neighborValue = (nIdx) => {
       const nv = data[nIdx];
-      if (!Number.isFinite(nv) || shouldIgnorePixel(nIdx)) return Number.NEGATIVE_INFINITY;
+      if (!Number.isFinite(nv) || (filtersPixels && shouldIgnorePixel(nIdx))) return Number.NEGATIVE_INFINITY;
       return nv;
     };
 
@@ -631,7 +589,7 @@ export function createAnalysisOverlayController({
         const idx = row + x;
         const v = data[idx];
         if (!Number.isFinite(v) || v <= 0) continue;
-        if (shouldIgnorePixel(idx)) continue;
+        if (filtersPixels && shouldIgnorePixel(idx)) continue;
 
         // 8-connected local maximum. The comparison is a scan-order tiebreak
         // (strict `>` against already-visited neighbours, `>=` against the rest)
