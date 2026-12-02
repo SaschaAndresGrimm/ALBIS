@@ -22,8 +22,9 @@ import { startSurfaceWindow } from "../modules/surface_window.js";
 /** The page's markup, from surface.html itself. */
 function loadPage() {
   const html = fs.readFileSync(path.join(process.cwd(), "frontend", "surface.html"), "utf8");
-  const body = html.slice(html.indexOf("<body"), html.indexOf("</body>"));
-  document.body.innerHTML = body.replace(/<body[^>]*>/, "").replace(/<script[\s\S]*?<\/script>/g, "");
+  const doc = new DOMParser().parseFromString(html, "text/html");
+  doc.querySelectorAll("script").forEach((script) => script.remove());
+  document.body.innerHTML = doc.body.innerHTML;
 }
 
 function grid() {
