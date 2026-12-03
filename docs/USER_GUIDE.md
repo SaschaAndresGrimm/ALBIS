@@ -48,6 +48,7 @@ reference of the same material.
 
 - [Keyboard shortcuts](#keyboard-shortcuts)
 - [Quit ALBIS](#quit-albis)
+- [Update ALBIS](#update-albis)
 - [What ALBIS sends over the network](#what-albis-sends-over-the-network)
 - [When something looks wrong](#when-something-looks-wrong)
 - [Glossary](#glossary)
@@ -1497,76 +1498,65 @@ Docker image, is never stopped from a browser and never stops on its own.
 
 ---
 
+## Update ALBIS
+
+When the interface starts, ALBIS asks GitHub whether a newer release exists and
+tells you if one does. The dialog names the one file that matches how your copy
+was installed — the AppImage, the Windows installer or portable archive, or the
+macOS disk image for your processor — so you do not have to pick it out of the
+release page. Running in Docker or from a source checkout, it shows the command
+to run instead, with a button to copy it. **Help → Check for Updates** asks at
+any time.
+
+**Download Update** fetches that file and compares it against the checksum the
+release published for it. A file that does not match is deleted rather than
+handed over. One that matches is shown with its SHA-256, where it was saved, and
+a **Show in Folder** button. Nothing is downloaded until you click.
+
+Then install it as you installed ALBIS:
+
+- **macOS, and the Windows portable archive:** an app that is running cannot be
+  replaced, so the verified download gets **Quit and Open Disk Image** (macOS)
+  or **Quit and Show in Explorer** (Windows portable). It quits ALBIS and opens
+  the disk image or selects the archive; drag ALBIS to Applications, or extract
+  the archive over your ALBIS folder, then start ALBIS again. If something is
+  still running, ALBIS asks first, as **File → Quit ALBIS** does.
+- **Linux AppImage and Windows installer:** apply the download yourself from
+  its folder, or, if **Settings → Connection → Install updates from ALBIS** is
+  on (it is off unless someone turned it on), use **Install Update**. It
+  replaces the AppImage you are running, or runs the installer, and ALBIS
+  closes; start it again. It will not install an update it could not verify,
+  or while a live watch, series sum or export is running.
+
+On Windows, a new installer can make SmartScreen show a blue "Windows protected
+your PC" screen even though it is signed: SmartScreen also wants a file it has
+seen often, and a new release is not. If the file came from ALBIS's releases
+page or from **Download Update**, choose **More info**, then **Run anyway**.
+
+To stop the check, uncheck **Settings → Connection → Check for updates on
+startup**, or tick **Don't check for updates at startup** in the notice. On a
+server several people use, that stops it for all of them. Where the environment
+sets it (`ALBIS_UI_AUTO_CHECK_UPDATES`), the notice does not offer the box. **Settings →
+Connection** can also switch off downloading, leaving the dialog with the link
+only.
+
+---
+
 ## What ALBIS sends over the network
 
 Almost nothing, and nothing about you. ALBIS has no telemetry and no analytics.
 Your images, file paths and the datasets you browse are read from disk and sent
 to your own browser; they are never uploaded anywhere.
 
-There is one exception. When the interface starts, ALBIS asks GitHub whether a
-newer release exists, so it can tell you when to update. The request carries the
-version you are running and nothing else — no file names, no identifier of you
-or your machine. If the machine is offline or firewalled the check fails quietly
-and everything else keeps working.
+The one request ALBIS makes on its own is the update check above, which carries
+the version you are running and nothing else. Offline or firewalled, it fails
+quietly and everything else keeps working; switched off, ALBIS makes no request
+of its own accord at all. Live sources only ever connect to the address you
+typed — the SIMPLON monitor or JUNGFRAUJOCH endpoint. ALBIS does not look for
+detectors by itself.
 
-When a newer release exists, the dialog names the one file that matches how your
-copy of ALBIS was installed, so you do not have to pick it out of the release
-page yourself — the AppImage, the Windows installer or portable archive, or the
-macOS disk image for your processor. Running in Docker or from a source
-checkout, it shows the command to run instead, with a button to copy it.
-
-**Download Update** fetches that file and checks it. ALBIS compares what
-arrived against the checksum the release published for it, and tells you the
-result: a file that does not match is deleted rather than handed over. When it
-does match, the dialog shows the SHA-256, where the file was saved, and a
-**Show in Folder** button. Nothing is downloaded until you click, and the whole
-step can be switched off in **Settings → Connection**, which leaves the dialog
-offering the download link only.
-
-By default you apply the update yourself from that folder. If your installation
-has **Settings → Connection → Install updates from ALBIS** switched on — it is
-off unless someone turned it on — a verified download also gets an **Install
-Update** button. On Linux that
-replaces the AppImage you are running; on Windows it runs the installer, which
-closes ALBIS and updates it in place. Either way ALBIS closes when it is done
-and you start it again; it does not restart itself. It will not install an
-update it could not verify, and it will not install one while a live watch,
-series sum or export is running — the dialog says so and offers the folder
-instead.
-
-On a Mac, and with the Windows portable archive, the update cannot go in while
-ALBIS is running: Finder will not replace an app that is open, and Windows will
-not overwrite files in use. There the verified download gets **Quit and Open
-Disk Image** (macOS) or **Quit and Show in Explorer** (Windows portable)
-instead of **Show in Folder**. It opens the disk image, or selects the archive,
-and quits ALBIS, and the page left behind says what to do next: drag ALBIS to
-Applications, or extract the archive over your ALBIS folder, then start ALBIS
-again. If something is still running, ALBIS asks first, as **File → Quit
-ALBIS** does. **Show in Folder** stays next to it, for when you want to install
-later.
-
-On Windows, the installer you download can make SmartScreen show a blue
-"Windows protected your PC" screen, even when it is signed. A signature gives
-the publisher's name and shows the file was not changed after it was built, but
-SmartScreen also wants the file to be one it has seen often, and a new release
-is not. If you got the file from ALBIS's GitHub releases page, or from
-**Download Update**, which checks it against the published checksum, choose
-**More info**, then **Run anyway**.
-
-To stop it, uncheck **Settings → Connection → Check for updates on startup**,
-or tick **Don't check for updates at startup** in the notice itself when it
-appears; it takes effect when you close the notice. ALBIS then makes no
-outbound request of its own accord at all. Both change the server's config
-file, so on a server several people use, the check stops for all of them.
-Where the setting comes from the environment (`ALBIS_UI_AUTO_CHECK_UPDATES`),
-the notice does not offer the box.
-
-Live sources are the other network traffic, and they only ever go to the address
-you typed — the SIMPLON monitor or JUNGFRAUJOCH endpoint you connected to. ALBIS
-does not look for detectors by itself.
-
-For the precise details, including what your organisation's IT group will want to know,
-see [Network Behaviour and Privacy](NETWORK_AND_PRIVACY.md).
+[Network Behaviour and Privacy](NETWORK_AND_PRIVACY.md) has the exact
+requests, for your IT group.
 
 ---
 
