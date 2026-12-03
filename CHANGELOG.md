@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Security
+
+- **The downloads now carry OpenSSL 3.5.10 and SQLite 3.54.1, and on macOS and Linux expat 2.11.0.** The Python interpreter bundled into the macOS, Windows and Linux apps moves to python-build-standalone 20261201 (still Python 3.13.18). This fixes 13 published advisories rated high in the OpenSSL 3.5.9 and SQLite 3.53.1 it replaces. Two high advisories remain on every platform, because no fixed release exists for either yet: one in SQLite, and one in HDF5 2.0.0, which h5py bundles. On Windows the interpreter still uses the expat 2.9.0 that comes with Python itself, which has four high advisories of its own; that changes with a newer Python 3.13 release, not with this update.
+
 ### Fixed
 
 - **The built-in help (F1) is accurate again, and its shortcut list is complete.** It left out the **Tools** tab of the Settings dialog, pointed to a **Versions** button for copying the build where the control is **Copy build info** in **Help → About**, and did not list `↑`/`↓` (step by **Step**, or change the threshold) or `Tab` (play and pause), which the User Guide's table now lists as well. The magnifier's line showed `Shift` in the wrong column. Installation details that only matter before ALBIS first starts (the Windows SmartScreen screen, file associations) are left to the README and the guides.
