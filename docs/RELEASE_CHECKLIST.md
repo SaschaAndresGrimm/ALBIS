@@ -22,6 +22,8 @@ This checklist is intended for production releases, including `v1.0.0`.
   - pinned AppImage tool version/checksum
   - pinned `create-dmg` version (`scripts/vendor/create-dmg/VENDORED.md`)
   - pinned Inno Setup version (`scripts/package_windows_innosetup.ps1` and both workflows; `tests/test_installer_images.py` keeps them in step)
+  - GitHub Actions commit SHAs in `.github/workflows/` (Dependabot bumps them; read the upstream release notes before merging, as the release jobs sign and publish; `tests/test_workflow_action_pins.py` refuses tag pins)
+  - pinned Trivy version (`.github/workflows/docker.yml`; Dependabot does not bump it)
 
 ## 2. Run Local Quality Gates
 
