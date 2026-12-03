@@ -475,16 +475,10 @@
           TIFF, CBF, EDF and MYTHEN acquisitions, follows a running experiment live, and runs on your own computer or
           on the machine that holds the data, viewed from a browser elsewhere.
         </p>
-        <p>
-          Resolution rings follow the true detector geometry, zoomed-in pixels show their values, ROI tools measure
-          regions, series can be summed or averaged, and figures export sharp for slides and papers.
-        </p>
         <div class="note">
-          New here? Start with <strong>File → Open</strong>, then use the tabs on the right: <strong>View</strong>
-          for contrast and zoom, <strong>Data</strong> for source, dataset and metadata, <strong>Analysis</strong>
-          for ROI, rings and peaks. Or follow
+          New here? The User Guide's
           <a href="https://github.com/SaschaAndresGrimm/ALBIS/blob/main/docs/USER_GUIDE.md#getting-started" target="_blank" rel="noopener">Getting started</a>
-          in the User Guide: ten minutes, with example data and pictures.
+          takes ten minutes, with example data and pictures.
         </div>
 
         <section id="quick-start">
@@ -497,22 +491,18 @@
                 or <code>_meta.h5</code> in the same folder.</li>
             <li>Reopen data: <code>File → Open Recent</code> lists the last ten files you opened,
                 newest first. Watched folders and live streams are not listed.</li>
-            <li>Open from the file manager: double-click an <code>.h5</code>, <code>.hdf5</code>,
-                <code>.nxs</code>, <code>.cbf</code>, <code>.edf</code>, <code>.tif</code> or <code>.tiff</code> file.
-                On Windows, pick ALBIS once under <em>Open with</em> to make it the default; on macOS
-                use <em>Get Info → Open with</em>. If ALBIS is already running, the file opens
-                there instead of starting a second copy.</li>
+            <li>Double-click a detector file in the file manager to open it in ALBIS, in the copy that is
+                already running if there is one.</li>
             <li>Navigate frames with the slider, the index field, play/pause, and the arrow keys.</li>
-            <li>Use the <strong>Data</strong> tab to select the data source, dataset and threshold, and to inspect
-                file metadata.</li>
-            <li>Use the <strong>Analysis</strong> tab for ROI statistics, resolution rings and the peak finder.
-                <strong>Inpainting</strong> there fills the detector's gaps and defective pixels from their neighbours,
-                for the image, the statistics and exports.</li>
+            <li>The tabs on the right: <strong>View</strong> for contrast and zoom, <strong>Data</strong> for the
+                source, dataset, threshold and metadata, <strong>Analysis</strong> for ROI statistics, resolution
+                rings, the peak finder and corrections.</li>
+            <li><code>⌘K</code> (<code>Ctrl+K</code>) finds any command by name.</li>
             <li>Export what you see: <code>File → Convert Dataset…</code> writes TIFF or CBF,
                 <code>File → Export Animation…</code> writes an animated GIF.</li>
             <li><code>Settings → Preferences…</code> opens the Settings dialog, grouped into
-                <strong>Viewer</strong>, <strong>Connection</strong>, <strong>Data</strong> and
-                <strong>Logging</strong>. Fields that only take effect on the next start say so as you change them.</li>
+                <strong>Viewer</strong>, <strong>Tools</strong>, <strong>Connection</strong>, <strong>Data</strong>
+                and <strong>Logging</strong>. Fields that only take effect on the next start say so as you change them.</li>
           </ul>
           <p class="more"><a href="https://github.com/SaschaAndresGrimm/ALBIS/blob/main/docs/USER_GUIDE.md#getting-started" target="_blank" rel="noopener">Step by step, with pictures, in the User Guide →</a></p>
         </section>
@@ -526,7 +516,7 @@
             <li><span><kbd>Right-drag</kbd></span> draw an ROI (when ROI mode is on); drag its centre handle to move it.</li>
             <li><span><kbd>Double-click</kbd></span> quick zoom in.</li>
             <li><span><kbd>F</kbd></span> full screen.</li>
-            <li><span>hold <kbd>Z</kbd></span> magnifier at the mouse; the wheel sets its magnification, <kbd>Shift</kbd> + wheel its size.</li>
+            <li><span>hold <kbd>Z</kbd></span> <span>magnifier at the mouse; the wheel sets its magnification, <kbd>Shift</kbd> + wheel its size.</span></li>
             <li><span><kbd>F1</kbd></span> this page.</li>
           </ul>
           <p class="more"><a href="https://github.com/SaschaAndresGrimm/ALBIS/blob/main/docs/USER_GUIDE.md#make-the-image-readable" target="_blank" rel="noopener">More in the User Guide →</a></p>
@@ -543,7 +533,11 @@
             <li><span><kbd>⌘O</kbd></span> Open…</li>
             <li><span><kbd>⌘W</kbd></span> Close File</li>
             <li><span><kbd>⌘N</kbd> <kbd>⇧⌘N</kbd></span> New Window, Duplicate Window</li>
-            <li><span><kbd>←</kbd> <kbd>→</kbd></span> previous / next frame</li>
+            <li><span><kbd>←</kbd> <kbd>→</kbd></span> previous / next frame (with Sum on: the next window)</li>
+            <li><span><kbd>↑</kbd> <kbd>↓</kbd></span> <span>back / forward by the <strong>Step</strong> setting; with
+                several thresholds, the previous / next threshold</span></li>
+            <li><span><kbd>Tab</kbd></span> <span>play / pause, while the image has focus (on a button or field,
+                <kbd>Tab</kbd> moves focus as usual)</span></li>
             <li><span><kbd>[</kbd> <kbd>]</kbd></span> fewer / more frames shown as one (Sum)</li>
             <li><span><kbd>⌘S</kbd></span> save the full image</li>
             <li><span><kbd>⇧⌘S</kbd> <kbd>⌥⌘S</kbd></span> save the visible area, save the viewer window</li>
@@ -562,7 +556,8 @@
             <li><strong>MYTHEN acquisition:</strong> a folder holding one <code>.cfg</code> descriptor and one
                 <code>FrameNNNN.dat</code> per exposure. Open the <code>.cfg</code> and the whole acquisition is
                 assembled into a single image — channel across, frame down, counts as intensity.</li>
-            <li><strong>Watch Folder:</strong> poll folders for new files.</li>
+            <li><strong>Watch folder</strong> (with <strong>File</strong>, under <strong>Folder</strong>): open the
+                newest matching file as soon as another program writes it to the folder.</li>
             <li><strong>SIMPLON Monitor:</strong> live images from a detector. Enter its hostname or IP address (for
                 example <code>192.168.1.10</code>); <code>http://</code> and the default port 80 are filled in. Press
                 <strong>Test</strong> (or Enter in the address field) to check the connection — it names the detector
@@ -572,8 +567,8 @@
                 overlays. Enter <code>host:port</code> and <code>tcp://</code> is filled in; there is no default preview
                 port, so the port is required. <strong>Test</strong> checks that the port accepts connections — frames
                 are confirmed once the preview starts.</li>
-            <li><strong>Remote Stream:</strong> frames pushed to ALBIS through its API, by source id. For this API and
-                every configuration key, see the Power User Guide (in Project links).</li>
+            <li><strong>Remote Stream:</strong> frames another program pushes to ALBIS through its API, by source
+                id; the Power User Guide (in Project links) describes the API.</li>
           </ul>
           <p class="more"><a href="https://github.com/SaschaAndresGrimm/ALBIS/blob/main/docs/USER_GUIDE.md#follow-a-running-experiment" target="_blank" rel="noopener">More in the User Guide →</a></p>
         </section>
@@ -634,15 +629,12 @@
             <li>If your settings appear to have reset, ALBIS could not read its configuration file and
                 started on defaults rather than refusing to start. The log says which file and why;
                 saving from the Settings dialog replaces it.</li>
-            <li>On first launch, Windows may show “Windows protected your PC” (choose <em>More info →
-                Run anyway</em>). macOS builds are signed and notarized and should open normally.</li>
             <li>If ALBIS asks you to reload, the server was upgraded or restarted on a different
                 build while this tab stayed open, so this page is running older code than the server.
                 Reloading clears it.</li>
-            <li>Use <code>Help → View Backend Log</code> for runtime diagnostics, and the
-                <strong>Versions</strong> button in the bottom right to copy the exact build you are
-                running into a bug report — a version number alone cannot tell two builds of the same
-                release apart.</li>
+            <li>Use <code>Help → View Backend Log</code> for runtime diagnostics. For a bug report,
+                <strong>Copy build info</strong> in <code>Help → About</code> copies the exact build you are
+                running — a version number alone cannot tell two builds of the same release apart.</li>
           </ul>
           <p class="more"><a href="https://github.com/SaschaAndresGrimm/ALBIS/blob/main/docs/USER_GUIDE.md#when-something-looks-wrong" target="_blank" rel="noopener">More in the User Guide →</a></p>
         </section>

@@ -1458,6 +1458,8 @@ appears and `Alt` where `⌥` appears.
 | `⌘K` | Command palette — reaches everything below by name |
 | `⌘O` / `⌘W` / `⌘N` | Open… / Close file / New window |
 | `←` `→` | Previous / next frame (with Sum on: the next window) |
+| `↑` `↓` | Back / forward by **Step**; with several thresholds, previous / next threshold |
+| `Tab` | Play / pause, while the image has focus |
 | `[` `]` | Fewer / more frames shown as one (Sum) |
 | Arrows / `Page Up` `Page Down` on the zoom slider | Zoom by about a fifth / double or halve |
 | `⌘S` / `⇧⌘S` / `⌥⌘S` | Save full image / visible area / viewer window |

@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- **The built-in help (F1) is accurate again, and its shortcut list is complete.** It left out the **Tools** tab of the Settings dialog, pointed to a **Versions** button for copying the build where the control is **Copy build info** in **Help → About**, and did not list `↑`/`↓` (step by **Step**, or change the threshold) or `Tab` (play and pause), which the User Guide's table now lists as well. The magnifier's line showed `Shift` in the wrong column. Installation details that only matter before ALBIS first starts (the Windows SmartScreen screen, file associations) are left to the README and the guides.
+
 ## [0.50.2] - 2026-12-03
 
 ### Added
