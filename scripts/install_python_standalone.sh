@@ -24,14 +24,16 @@
 # rewrites the two versions and the checksums below. The checksums are the
 # release assets' sha256 digests from GitHub's API: not every release has a
 # SHA256SUMS file. (20261110 was pinned by hand at eight days old, for expat
-# 2.10.0.)
+# 2.10.0; 20261201 at three days old, for OpenSSL 3.5.10, SQLite 3.54.1 and
+# expat 2.11.0, which clear 13 of the 15 High findings in the 0.50.2 bill of
+# materials.)
 #
 # Usage: install_python_standalone.sh [DEST]
 #   DEST  install prefix (default: /opt/albis-python); the interpreter lands at
 #         DEST/bin/python3, or DEST/python.exe on Windows
 set -euo pipefail
 
-PBS_RELEASE="${PBS_RELEASE:-20261110}"
+PBS_RELEASE="${PBS_RELEASE:-20261201}"
 PBS_PYTHON_VERSION="${PBS_PYTHON_VERSION:-3.13.18}"
 # The build runs natively on each architecture, so the interpreter matches the
 # machine it is installed on.
@@ -46,11 +48,11 @@ case "$(uname -s)" in
 esac
 # sha256 digests of the release assets.
 case "${PBS_ARCH}-${PBS_PLATFORM}" in
-  x86_64-unknown-linux-gnu) default_sha="50c774f6674740739f791c05a9177ed03e2fe02abebda9bca3512eb7309b37cc" ;;
-  aarch64-unknown-linux-gnu) default_sha="d25a65036d5e149db902fa52ad65878d0c00e9301360ec197832f99063087e9e" ;;
-  x86_64-apple-darwin) default_sha="a46bcdeecd28ba253522b321dcb3806da1b0ff581479fc1d27e9613e3ac44764" ;;
-  aarch64-apple-darwin) default_sha="1afd3983237c2a10277345f235be730e9cb49a123e0574ed252dbf3a841a24e4" ;;
-  x86_64-pc-windows-msvc) default_sha="7e93813bd362c6413f30788b248590e2f169df2d17dcac81aafbcc7a6eeb542c" ;;
+  x86_64-unknown-linux-gnu) default_sha="74476ed07c13f985dec8d55715c71154c1b2e88c9bcd0ef3c3ed39e8e14fef0c" ;;
+  aarch64-unknown-linux-gnu) default_sha="2607b2f0e8ba0147d54cd84ae1f046d5acaadf3f0450322fac9e03b35e87d283" ;;
+  x86_64-apple-darwin) default_sha="2ed9f2af4634f6bf424ef4b0f931a8df5fca11c5f2bf102f1663b7c10dc5b423" ;;
+  aarch64-apple-darwin) default_sha="2b0c3a141c5af9ea19383ecfc42fd52158e9ef74cfdaf5a18050534436bf27b1" ;;
+  x86_64-pc-windows-msvc) default_sha="f8d22ea1ca7274e0f48910911c0082b5b0562b1dd254d1aafa56887a2b4eee10" ;;
   *) echo "No pinned python-build-standalone build for ${PBS_ARCH}-${PBS_PLATFORM}" >&2; exit 1 ;;
 esac
 PBS_ASSET="${PBS_ASSET:-cpython-${PBS_PYTHON_VERSION}+${PBS_RELEASE}-${PBS_ARCH}-${PBS_PLATFORM}-install_only.tar.gz}"
