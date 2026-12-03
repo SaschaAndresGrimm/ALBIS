@@ -9,7 +9,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Security
 
-- **The downloads now carry OpenSSL 3.5.10, SQLite 3.54.1 and expat 2.11.0.** The Python interpreter bundled into the macOS, Windows and Linux apps moves to python-build-standalone 20261201 (still Python 3.13.18). This fixes 13 published advisories rated high in the OpenSSL 3.5.9 and SQLite 3.53.1 it replaces. Two high advisories remain, because no fixed release exists for either yet: one in SQLite, and one in HDF5 2.0.0, which h5py bundles.
+- **The downloads now carry OpenSSL 3.5.10 and SQLite 3.54.1, and on macOS and Linux expat 2.11.0.** The Python interpreter bundled into the macOS, Windows and Linux apps moves to python-build-standalone 20261201 (still Python 3.13.18). This fixes 13 published advisories rated high in the OpenSSL 3.5.9 and SQLite 3.53.1 it replaces. Two high advisories remain on every platform, because no fixed release exists for either yet: one in SQLite, and one in HDF5 2.0.0, which h5py bundles. On Windows the interpreter still uses the expat 2.9.0 that comes with Python itself, which has four high advisories of its own; that changes with a newer Python 3.13 release, not with this update.
 
 ### Fixed
 

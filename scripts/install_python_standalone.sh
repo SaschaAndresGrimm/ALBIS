@@ -26,7 +26,8 @@
 # SHA256SUMS file. (20261110 was pinned by hand at eight days old, for expat
 # 2.10.0; 20261201 at three days old, for OpenSSL 3.5.10, SQLite 3.54.1 and
 # expat 2.11.0, which clear 13 of the 15 High findings in the 0.50.2 bill of
-# materials.)
+# materials. On Windows pyexpat still reports the expat 2.9.0 that comes with
+# CPython; this release does not change that.)
 #
 # Usage: install_python_standalone.sh [DEST]
 #   DEST  install prefix (default: /opt/albis-python); the interpreter lands at
