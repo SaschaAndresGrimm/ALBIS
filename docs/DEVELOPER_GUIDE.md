@@ -87,7 +87,10 @@ Formatting is black's, and only black's. `ruff` lints; `ruff format` is not part
 of the setup, because it disagrees with black on this codebase and CI gates on
 black.
 
-CI runs on GitHub Actions.
+CI runs on GitHub Actions. Every action is pinned to a full commit SHA with
+its version in a comment (`uses: owner/repo@<sha> # vX.Y.Z`), because a tag can
+be moved to other code; `tests/test_workflow_action_pins.py` enforces it and
+Dependabot keeps the SHAs current.
 
 ## Development Tips
 
