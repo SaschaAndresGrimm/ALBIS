@@ -94,6 +94,9 @@ filterwarnings = [
   # starlette.testclient touches anyio's deprecated aliases at import. Matched
   # as a family: anyio is deprecating these one release at a time.
   'ignore:The anyio\.[A-Za-z_.]+ alias is deprecated:DeprecationWarning',
+  # fastapi's telemetry imports opentelemetry._logs, which opentelemetry 1.46
+  # deprecated at import time; fastapi allows opentelemetry unpinned.
+  "ignore:The opentelemetry._logs module is deprecated:DeprecationWarning",
   # urllib closes its socket during GC when a request fails before returning a
   # handle, so the moment is not deterministic and no ALBIS code owns it. Keep
   # this narrow: it is the only non-deterministic category, and dropping it
