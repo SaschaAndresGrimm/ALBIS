@@ -17,6 +17,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **Quit and Open Disk Image opens the disk image once, even after a double click.** A second click while the first request was on its way sent it again. The same holds for **File → Quit ALBIS**. If the disk image cannot be opened, for example because the file was moved, the dialog now checks again what is on disk instead of offering the same button.
 - **Install says why when it cannot run.** If a live watch or another job started after the dialog was drawn, clicking **Install** did nothing. The dialog now shows the reason.
 - **A failed update check is tried again after 30 seconds.** A network blip at startup made every **Check for Updates** for the next five minutes say the check was unavailable.
+- **The update dialog speaks your language throughout.** Some lines in **Check for Updates** came from ALBIS's server in English whatever the interface language: why a check failed, why a download was deleted (a wrong checksum, or a checksum list not signed by the ALBIS release key), why it could not be verified, and the note to close ALBIS after installing. The dialog now writes each of them itself, in all 13 languages. The English details still go to the log.
 
 ### Security
 

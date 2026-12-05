@@ -27,6 +27,10 @@ const DICTIONARY = {
   "update_check.verify.signature_invalid": "Not signed by the ALBIS release key.",
   "update_check.verify.saved_to": "Saved to",
   "update_check.download.failed": "The download did not complete.",
+  "update_check.download.mismatch":
+    "The download does not match the checksum published for it and was deleted.",
+  "update_check.download.untrusted":
+    "The release checksums are not signed by the ALBIS release key, so the download was deleted.",
 };
 
 function updatePayload(overrides = {}) {
@@ -355,7 +359,9 @@ describe("in-app update download", () => {
     action()?.click();
     await settle();
 
-    expect(verify()?.textContent).toContain("no checksum list");
+    // In the user's language, not the backend's English message.
+    expect(verify()?.textContent).toContain("could not be verified");
+    expect(verify()?.textContent).not.toContain("no checksum list");
     expect(verify()?.querySelector(".is-warning")).not.toBeNull();
     expect(action()?.textContent).toBe("Show in Folder");
   });

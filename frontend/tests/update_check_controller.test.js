@@ -74,6 +74,8 @@ async function initializeModules({ updateJson }) {
       "update_check.status.update_available": "A newer version of ALBIS is available.",
       "update_check.status.up_to_date": "ALBIS is up to date.",
       "update_check.status.unavailable": "Could not check for updates right now.",
+      "update_check.status.unavailable_detail":
+        "ALBIS could not reach GitHub, or GitHub did not answer in time. Check the network connection and try again.",
       "update_check.action.open_release_page": "Open Release Page",
       "update_check.action.view_releases": "View Releases",
       "update_check.action.download": "Download Update",
@@ -215,7 +217,7 @@ describe("update check controller", () => {
     expect(document.getElementById("update-check-latest-row")?.hidden).toBe(false);
   });
 
-  it("renders the unavailable state and shows the backend detail message", async () => {
+  it("renders the unavailable state with the reason in the user's language", async () => {
     const { controller } = await initializeModules({
       updateJson: {
         status: "unavailable",
@@ -229,7 +231,10 @@ describe("update check controller", () => {
     await controller.openAndCheck();
 
     expect(document.getElementById("update-check-message")?.textContent).toBe("Could not check for updates right now.");
-    expect(document.getElementById("update-check-detail")?.textContent).toBe("GitHub release metadata was unavailable.");
+    // The backend's reason is English and for the log; it is not shown.
+    expect(document.getElementById("update-check-detail")?.textContent).toBe(
+      "ALBIS could not reach GitHub, or GitHub did not answer in time. Check the network connection and try again.",
+    );
     expect(document.getElementById("update-check-detail")?.hidden).toBe(false);
     expect(document.getElementById("update-check-action")?.textContent).toBe("View Releases");
     expect(document.getElementById("update-check-latest-row")?.hidden).toBe(true);

@@ -345,7 +345,8 @@ describe("applying an update", () => {
     action()?.click();
     await vi.advanceTimersByTimeAsync(600);
 
-    expect(note()?.textContent).toBe("Could not replace the AppImage.");
+    // The backend's English reason goes to the log, not on screen.
+    expect(note()?.textContent).toBe("The update could not be installed.");
     expect(note()?.classList.contains("is-warning")).toBe(true);
     expect(action()?.textContent).toBe("Show in Folder");
   });

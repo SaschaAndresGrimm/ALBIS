@@ -227,7 +227,9 @@ class UpdateApplyService:
         if not self._shutdown.request(self._logger, "update applied"):
             # Only reachable if the hook disappeared between the check and
             # here. The update is on disk either way, so this reports what the
-            # user now has to do rather than calling it a failure.
+            # user now has to do rather than calling it a failure. The
+            # interface reads a message beside `applied` as exactly this case
+            # and shows its own translated text, so keep it the only one.
             self._set(STATUS_APPLIED, "Close ALBIS to finish updating.")
 
     def _apply_appimage(self, source: Path) -> None:

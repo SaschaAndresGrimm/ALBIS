@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  appliedNoteKey,
+  downloadFailureKey,
   isRetryableFailure,
   isStartConflict,
   isStartRefusal,
@@ -46,5 +48,23 @@ describe("update download decisions", () => {
       refusal: "",
     });
     expect(normalizeApplyStatus({ status: "applied", refusal: "busy" }).refusal).toBe("busy");
+  });
+
+  it("picks the failure text from the status, never from the backend's message", () => {
+    const failed = { status: "failed", message: "English from the backend" };
+    expect(downloadFailureKey(failed)).toBe("update_check.download.failed");
+    expect(downloadFailureKey({ ...failed, checksum: "mismatch" })).toBe(
+      "update_check.download.mismatch",
+    );
+    expect(downloadFailureKey({ ...failed, checksum: "verified", signature: "invalid" })).toBe(
+      "update_check.download.untrusted",
+    );
+  });
+
+  it("asks the user to close ALBIS only when it could not close itself", () => {
+    expect(appliedNoteKey({ status: "applied", message: "" })).toBe("update_check.apply.applied");
+    expect(appliedNoteKey({ status: "applied", message: "Close ALBIS to finish updating." })).toBe(
+      "update_check.apply.close_to_finish",
+    );
   });
 });

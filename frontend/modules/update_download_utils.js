@@ -60,3 +60,23 @@ export function isRetryableFailure(download, { refused = false } = {}) {
   if (refused) return false;
   return download?.checksum !== "mismatch" && download?.signature !== "invalid";
 }
+
+/**
+ * The key for what a failed download says. The backend's own `message` is
+ * English and meant for the log and API callers, so the dialog never shows
+ * it: the status fields say everything the user needs, in their language.
+ */
+export function downloadFailureKey(download) {
+  if (download?.signature === "invalid") return "update_check.download.untrusted";
+  if (download?.checksum === "mismatch") return "update_check.download.mismatch";
+  return "update_check.download.failed";
+}
+
+/**
+ * The key for an install that has finished. A message beside `applied` means
+ * ALBIS could not close itself (the only case the backend sets one), so the
+ * user has to.
+ */
+export function appliedNoteKey(applyStatus) {
+  return applyStatus?.message ? "update_check.apply.close_to_finish" : "update_check.apply.applied";
+}

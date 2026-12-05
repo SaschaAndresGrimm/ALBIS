@@ -41,6 +41,8 @@ import { HANDOFF_ENDPOINT, handoffKeys } from "./update_handoff_utils.js";
 import {
   MAX_POLL_FAILURES,
   RUNNING_DOWNLOAD_STATES,
+  appliedNoteKey,
+  downloadFailureKey,
   isRetryableFailure,
   isStartConflict,
   isStartRefusal,
@@ -394,7 +396,7 @@ export function createUpdateCheckController({
 
     if (active.status === "failed") {
       updateCheckVerify.appendChild(
-        verifyLine(active.message || t("update_check.download.failed"), "is-warning"),
+        verifyLine(t(downloadFailureKey(active)), "is-warning"),
       );
       updateCheckVerify.hidden = false;
       return;
@@ -414,7 +416,7 @@ export function createUpdateCheckController({
       );
     } else {
       updateCheckVerify.appendChild(
-        verifyLine(active.message || t("update_check.verify.checksum_unavailable"), "is-warning"),
+        verifyLine(t("update_check.verify.checksum_unavailable"), "is-warning"),
       );
     }
 
@@ -445,9 +447,9 @@ export function createUpdateCheckController({
     if (isApplyRunning()) {
       text = t("update_check.apply.applying");
     } else if (applyStatus?.status === "applied") {
-      text = applyStatus.message || t("update_check.apply.applied");
+      text = t(appliedNoteKey(applyStatus));
     } else if (applyStatus?.status === "failed") {
-      text = applyStatus.message || t("update_check.apply.failed");
+      text = t("update_check.apply.failed");
       warning = true;
     } else if (ready && latestPayload.apply_supported) {
       // "Busy" can come from either side: a live watch this interface knows
@@ -577,8 +579,11 @@ export function createUpdateCheckController({
       updateCheckLatestRow.hidden = modalState === "loading" || !latestPayload.latest_version;
     }
     if (updateCheckDetail) {
-      updateCheckDetail.textContent = latestPayload.message || "";
-      updateCheckDetail.hidden = !latestPayload.message;
+      // The backend's reason is English and for the log; the user gets it
+      // in their language, whichever way the check failed.
+      const unavailable = modalState === "unavailable";
+      updateCheckDetail.textContent = unavailable ? t("update_check.status.unavailable_detail") : "";
+      updateCheckDetail.hidden = !unavailable;
     }
 
     renderInstruction();
