@@ -22,6 +22,7 @@ from backend.services.update_download import (
     SIGNATURE_INVALID,
     SIGNATURE_UNAVAILABLE,
     SIGNATURE_VERIFIED,
+    STATUS_CANCELLED,
     STATUS_FAILED,
     STATUS_READY,
     DownloadRefusedError,
@@ -182,7 +183,7 @@ def test_a_verified_download_lands_with_its_digest_recorded(tmp_path, monkeypatc
     assert Path(status["path"]) == tmp_path / ASSET_NAME
     assert (tmp_path / ASSET_NAME).read_bytes() == PAYLOAD
     # The partial file is renamed, not left beside the finished download.
-    assert not (tmp_path / f"{ASSET_NAME}.part").exists()
+    assert not list(tmp_path.glob("*.part"))
     assert requested[0] == ASSET_URL
     assert requested[1].endswith(module.CHECKSUMS_NAME)
 
@@ -454,7 +455,7 @@ def test_a_checksum_list_whose_signature_fails_is_refused_outright(tmp_path, mon
     assert status["path"] == ""
     assert "not signed" in status["message"]
     assert not (tmp_path / ASSET_NAME).exists()
-    assert not (tmp_path / f"{ASSET_NAME}.part").exists()
+    assert not list(tmp_path.glob("*.part"))
 
 
 def test_a_verified_signature_is_reported_alongside_the_checksum(tmp_path, monkeypatch) -> None:
@@ -502,3 +503,102 @@ def test_signature_state_is_unavailable_when_no_key_is_bundled(tmp_path, monkeyp
     assert status["status"] == STATUS_READY
     assert status["checksum"] == CHECKSUM_VERIFIED
     assert status["signature"] == SIGNATURE_UNAVAILABLE
+
+
+# -- cancelling ---------------------------------------------------------------
+
+
+class _StalledResponse(_FakeResponse):
+    """Delivers one chunk, then blocks in the next read until released.
+
+    This is a slow connection as the worker sees it: a read that does not
+    return, however long the user waits.
+    """
+
+    def __init__(self, data: bytes, release: threading.Event) -> None:
+        super().__init__(data, content_length=len(data))
+        self._release = release
+        self.first_chunk_read = threading.Event()
+
+    def _next(self, read, size: int) -> bytes:
+        if self.first_chunk_read.is_set():
+            self._release.wait(5)
+        else:
+            self.first_chunk_read.set()
+        return read(min(size, 64) if size and size > 0 else 64)
+
+    def read(self, size: int = -1) -> bytes:
+        return self._next(super().read, size)
+
+    def read1(self, size: int = -1) -> bytes:
+        return self._next(super().read1, size)
+
+
+def _install_stalled_network(monkeypatch, release: threading.Event) -> list[_StalledResponse]:
+    responses: list[_StalledResponse] = []
+
+    class _Opener:
+        def open(self, request, timeout=None):
+            url = request.full_url if hasattr(request, "full_url") else str(request)
+            if url.endswith(module.CHECKSUMS_NAME):
+                return _FakeResponse(f"{PAYLOAD_SHA256}  {ASSET_NAME}\n".encode())
+            response = _StalledResponse(PAYLOAD, release)
+            responses.append(response)
+            return response
+
+    monkeypatch.setattr(urllib.request, "build_opener", lambda *_handlers: _Opener())
+    return responses
+
+
+def _wait_for(predicate, timeout: float = 5.0) -> None:
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        if predicate():
+            return
+        time.sleep(0.01)
+    raise AssertionError("condition not reached")
+
+
+def test_cancel_takes_effect_while_a_read_is_still_blocked(tmp_path, monkeypatch) -> None:
+    # On a slow connection the worker can sit in one read for a long time.
+    # Cancel used to wait for it, so the dialog kept showing "downloading".
+    release = threading.Event()
+    responses = _install_stalled_network(monkeypatch, release)
+    service = _service(tmp_path)
+
+    service.start(url=ASSET_URL, name=ASSET_NAME)
+    _wait_for(lambda: responses and responses[0].first_chunk_read.is_set())
+
+    assert service.cancel()["status"] == STATUS_CANCELLED
+    assert service.status()["status"] == STATUS_CANCELLED
+
+    # When the read finally returns, the cancelled job neither overwrites the
+    # state nor leaves its partial file behind, and never produces the file.
+    release.set()
+    service._thread.join(5)
+    assert service.status()["status"] == STATUS_CANCELLED
+    assert not list(tmp_path.glob("*.part"))
+    assert not (tmp_path / ASSET_NAME).exists()
+
+
+def test_a_cancelled_job_cannot_disturb_the_download_after_it(tmp_path, monkeypatch) -> None:
+    release = threading.Event()
+    responses = _install_stalled_network(monkeypatch, release)
+    service = _service(tmp_path)
+
+    service.start(url=ASSET_URL, name=ASSET_NAME)
+    _wait_for(lambda: responses and responses[0].first_chunk_read.is_set())
+    stalled_thread = service._thread
+    service.cancel()
+
+    # A fresh start is allowed straight away, while the old read still hangs.
+    _install_fake_network(monkeypatch)
+    service.start(url=ASSET_URL, name=ASSET_NAME)
+    status = _run_to_completion(service)
+    assert status["status"] == STATUS_READY
+
+    release.set()
+    stalled_thread.join(5)
+    assert service.status()["status"] == STATUS_READY
+    assert (tmp_path / ASSET_NAME).read_bytes() == PAYLOAD
+    assert not list(tmp_path.glob("*.part"))

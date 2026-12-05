@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+
+- **Cancel stops an update download at once.** In **Help → Check for Updates**, Cancel used to wait for the download to read its next 256 KB. On a slow connection that could take long enough that the button seemed to do nothing, and the dialog kept saying it was downloading. The dialog now shows the download as cancelled straight away. ALBIS removes the partial file once the connection lets go, and a new download can start right away.
+
 ## [0.51.0] - 2026-12-06
 
 ### Added

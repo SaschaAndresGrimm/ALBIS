@@ -32,6 +32,7 @@ from __future__ import annotations
 import hashlib
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -130,6 +131,9 @@ class _Job:
     url: str
     name: str
     cancel: threading.Event = field(default_factory=threading.Event)
+    # Each job writes its own partial file, so a cancelled job that is still
+    # waiting on the network cannot collide with a download started after it.
+    token: str = field(default_factory=lambda: secrets.token_hex(4))
 
 
 class _HttpsOnlyRedirectHandler(urllib.request.HTTPRedirectHandler):
@@ -260,11 +264,20 @@ class UpdateDownloadService:
             return self._state.as_payload()
 
     def cancel(self) -> dict[str, object]:
+        """Stop the running download, as far as the user can tell, at once.
+
+        The worker may be blocked in a read on a slow connection for a long
+        time, so the cancel is not left waiting for it: the state says
+        `cancelled` straight away, and from here on the job can no longer
+        change the state or finish the file. It removes its partial file when
+        the read returns.
+        """
         with self._lock:
             job = self._job
             if job is None or self._state.status not in (STATUS_DOWNLOADING, STATUS_VERIFYING):
                 return self._state.as_payload()
             job.cancel.set()
+            self._state = DownloadState(status=STATUS_CANCELLED, name=self._state.name)
             return self._state.as_payload()
 
     def download_dir(self) -> Path:
@@ -305,15 +318,18 @@ class UpdateDownloadService:
             directory = self.download_dir()
             directory.mkdir(parents=True, exist_ok=True)
             target = directory / job.name
-            partial = directory / f"{job.name}.part"
+            partial = directory / f"{job.name}.{job.token}.part"
 
             digest = self._stream_to_file(job, partial)
             if job.cancel.is_set():
-                self._finish_cancelled(partial)
+                self._discard(partial)
                 return
 
-            self._set(status=STATUS_VERIFYING, sha256=digest)
+            self._set(job, status=STATUS_VERIFYING, sha256=digest)
             checksum_state, signature_state, message = self._verify(job, partial, digest)
+            if job.cancel.is_set():
+                self._discard(partial)
+                return
 
             # Both states are reported either way, so the reason stays precise
             # -- but an invalid signature is as fatal as a wrong checksum. A
@@ -321,6 +337,7 @@ class UpdateDownloadService:
             if checksum_state == CHECKSUM_MISMATCH or signature_state == SIGNATURE_INVALID:
                 self._discard(partial)
                 self._set(
+                    job,
                     status=STATUS_FAILED,
                     checksum=checksum_state,
                     signature=signature_state,
@@ -329,22 +346,30 @@ class UpdateDownloadService:
                 )
                 return
 
-            os.replace(partial, target)
-            partial = None
-            self._set(
-                status=STATUS_READY,
-                path=str(target),
-                checksum=checksum_state,
-                signature=signature_state,
-                message=message,
-            )
+            # Under the lock, so a cancel cannot land between the check and the
+            # file appearing under its real name.
+            with self._lock:
+                if job.cancel.is_set() or self._job is not job:
+                    return
+                os.replace(partial, target)
+                partial = None
+                self._apply(
+                    status=STATUS_READY,
+                    path=str(target),
+                    checksum=checksum_state,
+                    signature=signature_state,
+                    message=message,
+                )
         except DownloadRefusedError as exc:
             self._discard(partial)
-            self._set(status=STATUS_FAILED, message=str(exc))
+            self._set(job, status=STATUS_FAILED, message=str(exc))
         except Exception as exc:
-            self._logger.warning("Update download failed: %s", exc)
             self._discard(partial)
+            if job.cancel.is_set():
+                return
+            self._logger.warning("Update download failed: %s", exc)
             self._set(
+                job,
                 status=STATUS_FAILED,
                 message="The download did not complete. See the log for details.",
             )
@@ -359,12 +384,16 @@ class UpdateDownloadService:
 
         with opener.open(request, timeout=DOWNLOAD_TIMEOUT_SECONDS) as response:
             total = self._content_length(response)
-            self._set(bytes_total=total)
+            self._set(job, bytes_total=total)
+            # `read1` returns whatever has arrived, up to the chunk size, where
+            # `read` waits for the whole chunk -- on a slow line that is many
+            # seconds between two looks at the cancel flag.
+            read = getattr(response, "read1", None) or response.read
             with partial.open("wb") as handle:
                 while True:
                     if job.cancel.is_set():
                         return hasher.hexdigest()
-                    chunk = response.read(CHUNK_BYTES)
+                    chunk = read(CHUNK_BYTES)
                     if not chunk:
                         break
                     written += len(chunk)
@@ -372,7 +401,7 @@ class UpdateDownloadService:
                         raise DownloadFailedError("The download exceeded the maximum allowed size")
                     handle.write(chunk)
                     hasher.update(chunk)
-                    self._set(bytes_downloaded=written)
+                    self._set(job, bytes_downloaded=written)
 
         # A truncated response would fail the checksum anyway, but "the
         # connection ended early" is a more useful thing to read than "checksum
@@ -488,10 +517,6 @@ class UpdateDownloadService:
         return self._fetch_bytes(url).decode("utf-8", errors="replace")
 
     # -- helpers ----------------------------------------------------------
-    def _finish_cancelled(self, partial: Path | None) -> None:
-        self._discard(partial)
-        self._set(status=STATUS_CANCELLED, path="", message="")
-
     def _discard(self, partial: Path | None) -> None:
         if partial is None:
             return
@@ -500,10 +525,22 @@ class UpdateDownloadService:
         except OSError:
             self._logger.warning("Could not remove the partial download")
 
-    def _set(self, **changes: object) -> None:
+    def _set(self, job: _Job, **changes: object) -> None:
+        """Update the state on behalf of `job`, unless it has been cancelled.
+
+        A cancelled job keeps running until its read returns; what it learns
+        after that belongs to nobody, and must not overwrite `cancelled` or the
+        state of a download started since.
+        """
         with self._lock:
-            for key, value in changes.items():
-                setattr(self._state, key, value)
+            if job.cancel.is_set() or self._job is not job:
+                return
+            self._apply(**changes)
+
+    def _apply(self, **changes: object) -> None:
+        """Change the state; the caller holds the lock."""
+        for key, value in changes.items():
+            setattr(self._state, key, value)
 
 
 def bundled_signing_key() -> Path | None:
