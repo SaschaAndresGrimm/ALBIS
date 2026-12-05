@@ -27,6 +27,7 @@ PROMPT_KEYS: dict[str, str] = {
     "export_output": "picker.folder.export_output",
     "data_root": "picker.folder.data_root",
     "log_dir": "picker.folder.log_dir",
+    "xds_run": "picker.folder.xds_run",
     "image": "picker.file.image",
     "geometry": "picker.file.geometry",
 }

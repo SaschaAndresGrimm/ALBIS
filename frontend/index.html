@@ -31,7 +31,7 @@
     <link rel="stylesheet" href="styles/15-detector.css" />
     <link rel="stylesheet" href="styles/16-detector-output.css" />
     <link rel="stylesheet" href="styles/17-dropdown-chevrons.css" /><link rel="stylesheet" href="styles/18-start-screen.css" />
-    <link rel="stylesheet" href="styles/19-workspace.css" />
+    <link rel="stylesheet" href="styles/19-workspace.css" /><link rel="stylesheet" href="styles/20-xds.css" />
   </head>
   <body class="canvas-first">
     <div class="page">
@@ -1401,6 +1401,59 @@
                 </div>
               </div>
             </section>
+            <section class="panel-section is-collapsed" data-section="xds-results" id="xds-section">
+              <button class="section-title" type="button" data-section-toggle>
+                <span class="section-title-main">
+                  <label class="section-switch">
+                    <input id="xds-enable" type="checkbox" data-i18n-aria-label="xds.toggle_label" aria-label="Show XDS reflections on the image" />
+                    <span class="section-switch-track" aria-hidden="true"></span>
+                  </label>
+                  <span data-i18n="xds.section_title">XDS Results</span>
+                  <span class="section-summary" id="summary-xds" data-i18n="summary.off">Off</span>
+                </span>
+                <span class="section-chevron">▾</span>
+              </button>
+              <div class="section-state is-empty" id="xds-state" role="status" aria-live="polite" data-i18n="xds.state.load_hint">Choose the folder XDS wrote its results to.</div>
+              <label class="field xds-path-field">
+                <span data-i18n="xds.folder_label">XDS folder</span>
+                <input id="xds-path" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="xds.folder_placeholder" placeholder="Folder with XDS.INP, CORRECT.LP …" />
+              </label>
+              <div class="xds-actions">
+                <button id="xds-browse" class="btn btn-secondary" type="button" data-i18n="xds.browse">Browse…</button>
+                <button id="xds-clear" class="btn btn-secondary" type="button" data-i18n="xds.clear">Clear</button>
+                <button id="xds-copy-inp" class="btn btn-secondary" type="button" data-i18n="xds.copy_inp.button" data-i18n-title="xds.copy_inp.title" title="Copy the beam centre, distance, wavelength and detector size ALBIS is using, as XDS.INP lines">Copy for XDS.INP</button>
+              </div>
+              <div class="xds-run" id="xds-run" hidden>
+                <dl class="xds-facts" id="xds-facts"></dl>
+                <label class="checkbox xds-use-geometry"><input id="xds-use-geometry" type="checkbox" /><span data-i18n="xds.use_geometry">Use XDS geometry for rings and d</span></label>
+                <div class="field-hint is-info is-hidden" id="xds-geometry-hint"></div>
+                <div class="xds-group-title" data-i18n="xds.reflections.title">Reflections on the image</div>
+                <div class="peaks-controls xds-reflection-controls">
+                  <label class="field peaks-count-field">
+                    <span data-i18n="xds.spread_label" data-i18n-title="xds.spread_title" title="Reflections centred this many frames before or after the one shown are drawn too, fainter">Frames either side</span>
+                    <input id="xds-spread" type="number" min="0" max="10" step="1" value="1" />
+                  </label>
+                  <label class="field xds-find-field">
+                    <span data-i18n="xds.find_label">Find hkl</span>
+                    <input id="xds-find" type="text" spellcheck="false" autocomplete="off" data-i18n-placeholder="xds.find_placeholder" placeholder="0 0 6" />
+                  </label>
+                  <button id="xds-find-next" class="btn btn-secondary" type="button" data-i18n="xds.find_next">Next</button>
+                </div>
+                <div class="xds-legend">
+                  <span class="xds-legend-item is-strong"><span class="xds-legend-mark" aria-hidden="true"></span><span data-i18n="xds.legend.strong">I/σ ≥ 10</span> <strong id="xds-count-strong">0</strong></span>
+                  <span class="xds-legend-item is-medium"><span class="xds-legend-mark" aria-hidden="true"></span><span data-i18n="xds.legend.medium">1–10</span> <strong id="xds-count-medium">0</strong></span>
+                  <span class="xds-legend-item is-weak"><span class="xds-legend-mark" aria-hidden="true"></span><span data-i18n="xds.legend.weak">&lt; 1</span> <strong id="xds-count-weak">0</strong></span>
+                </div>
+                <div class="field-hint is-info is-hidden" id="xds-reflection-hint" role="status" aria-live="polite"></div>
+                <div class="xds-group-title" data-i18n="xds.per_image.title">Per image</div>
+                <label class="field xds-series-field">
+                  <span data-i18n="xds.per_image.series_label">Show</span>
+                  <select id="xds-series"></select>
+                </label>
+                <canvas id="xds-plot" class="xds-plot" tabindex="0" role="img" data-i18n-aria-label="xds.plot.aria_default" aria-label="XDS value per image"></canvas>
+                <button id="xds-stats" class="btn btn-secondary xds-stats-button" type="button" data-i18n="xds.stats.button">Statistics…</button>
+              </div>
+            </section>
             <section class="panel-section is-collapsed" data-section="minmax-finder">
               <button class="section-title" type="button" data-section-toggle>
                 <span class="section-title-main">
@@ -1827,6 +1880,36 @@
           <p class="about-copyright">© 2026 Sascha Andres Grimm and DECTRIS AG</p>
           <button class="btn btn-secondary about-copy-build" id="about-copy-build" type="button" data-i18n="toolbar.footer.copy_build">Copy build info</button>
           <a class="btn btn-secondary about-repo-link" href="https://github.com/SaschaAndresGrimm/ALBIS" target="_blank" rel="noopener" data-i18n-aria-label="about.repo_link" data-i18n-title="about.repo_link" aria-label="Open ALBIS on GitHub" title="Open ALBIS on GitHub"></a>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal" id="xds-stats-modal" aria-hidden="true">
+      <div class="modal-backdrop"></div>
+      <div class="modal-card xds-stats-modal-card" role="dialog" aria-modal="true" aria-labelledby="xds-stats-title">
+        <div class="modal-header">
+          <div id="xds-stats-title" data-i18n="xds.stats.title">XDS Statistics</div>
+          <button class="modal-close" id="xds-stats-close" data-i18n-aria-label="common.close" aria-label="Close">✕</button>
+        </div>
+        <div class="modal-body xds-stats-body">
+          <p class="data-export-source" id="xds-stats-source"></p>
+          <div class="panel-tabs xds-stats-tabs" role="tablist" data-i18n-aria-label="xds.stats.title" aria-label="XDS Statistics">
+            <button class="panel-tab is-active" type="button" role="tab" id="xds-tab-overall" aria-controls="xds-page-overall" aria-selected="true" data-xds-tab-button="overall" data-i18n="xds.stats.tab.overall">Overall</button>
+            <button class="panel-tab" type="button" role="tab" id="xds-tab-shells" aria-controls="xds-page-shells" aria-selected="false" tabindex="-1" data-xds-tab-button="shells" data-i18n="xds.stats.tab.shells">By resolution</button>
+            <button class="panel-tab" type="button" role="tab" id="xds-tab-indexing" aria-controls="xds-page-indexing" aria-selected="false" tabindex="-1" data-xds-tab-button="indexing" data-i18n="xds.stats.tab.indexing">Indexing</button>
+            <button class="panel-tab" type="button" role="tab" id="xds-tab-files" aria-controls="xds-page-files" aria-selected="false" tabindex="-1" data-xds-tab-button="files" data-i18n="xds.stats.tab.files">Files</button>
+          </div>
+          <div class="xds-stats-pages">
+            <div class="xds-stats-page is-active" role="tabpanel" id="xds-page-overall" aria-labelledby="xds-tab-overall" tabindex="0" data-xds-tab="overall"></div>
+            <div class="xds-stats-page" role="tabpanel" id="xds-page-shells" aria-labelledby="xds-tab-shells" tabindex="0" data-xds-tab="shells" hidden></div>
+            <div class="xds-stats-page" role="tabpanel" id="xds-page-indexing" aria-labelledby="xds-tab-indexing" tabindex="0" data-xds-tab="indexing" hidden></div>
+            <div class="xds-stats-page" role="tabpanel" id="xds-page-files" aria-labelledby="xds-tab-files" tabindex="0" data-xds-tab="files" hidden></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button class="btn btn-secondary" id="xds-stats-rings" type="button" data-i18n="xds.stats.show_rings">Show shell limits as rings</button>
+          <button class="btn btn-secondary" id="xds-stats-copy" type="button" data-i18n="xds.stats.copy">Copy table</button>
+          <button class="btn btn-secondary" id="xds-stats-done" type="button" data-i18n="common.close">Close</button>
         </div>
       </div>
     </div>
@@ -2271,6 +2354,7 @@
                 <span class="settings-tools-group-title" data-i18n="tools.group.diffraction">Diffraction</span>
                 <label class="checkbox settings-check"><input type="checkbox" data-tool-visible="rings" /><span data-i18n="analysis.rings.section_title">Resolution Rings</span></label>
                 <label class="checkbox settings-check"><input type="checkbox" data-tool-visible="peaks" /><span data-i18n="analysis.peaks.section_title">Peak Finder</span></label>
+                <label class="checkbox settings-check"><input type="checkbox" data-tool-visible="xds" /><span data-i18n="xds.section_title">XDS Results</span></label>
               </div>
               <div class="settings-tools-group">
                 <span class="settings-tools-group-title" data-i18n="tools.group.imaging">Imaging</span>

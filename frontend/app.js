@@ -102,6 +102,7 @@ import { createFrameMetadataController } from "./modules/frame_metadata_controll
 import { createInspectorPanelController } from "./modules/inspector_panel_controller.js";
 import { createAnalysisOverlayController } from "./modules/analysis_overlay_controller.js";
 import { createMinMaxFinderController } from "./modules/minmax_finder_controller.js";
+import { createXdsController } from "./modules/xds_controller.js";
 import { createMaskCursorController } from "./modules/mask_cursor_controller.js";
 import { createPlotTheme } from "./modules/plot_theme.js";
 import { getThemeController } from "./modules/theme.js";
@@ -596,7 +597,7 @@ const maskCursorController = createMaskCursorController({
     // Late-bound: the Pixel Mask section is created after this controller.
     getPinnedMask: () => pixelMaskController?.getPinnedMask() || null,
     onMaskChanged: () => pixelMaskController?.render(),
-    getCursorNote: (index) => pixelMaskController?.cursorNote(index) || "",
+    getCursorNote: (index) => (pixelMaskController?.cursorNote(index) || "") + (core.xds?.cursorNote(index) || ""),
   },
 });
 const {
@@ -649,12 +650,8 @@ const analysisOverlayController = createAnalysisOverlayController({
   core,
   state,
   analysisState,
-  elements: {
-    ...appElements,
-  },
-  constants: {
-    peakBadMaskBits: PEAK_BAD_MASK_BITS,
-  },
+  elements: { ...appElements },
+  constants: { peakBadMaskBits: PEAK_BAD_MASK_BITS },
   callbacks: {
     setSectionBadgeState,
     setSummaryChip,
@@ -1485,6 +1482,19 @@ geometryParamsController = createGeometryParamsController({
     openFileDialog: (...args) => openFileDialog(...args),
   },
 });
+
+// Analysis -> XDS Results; it follows the frame with the Peak Finder's schedule.
+core.xds = createXdsController({ core, state, analysisState, elements: appElements, callbacks: {
+  apiBase: API, theme: PLOT_THEME, setStatus, isBackendLocal: () => backendIsLocal,
+  openFileBrowser: (...args) => openFileBrowser(...args), getRingParams,
+  openModal: (...args) => openModal(...args), closeModal: (...args) => closeModal(...args),
+  setGeometryFile: (path) => geometryParamsController?.setGeometryFile(path),
+  clearGeometryFile: () => geometryParamsController?.clearGeometryFile(),
+  getActiveGeometryFile: () => geometryParamsController?.getActiveGeometryFile() || "",
+  getResolvedGeometry: () => geometryParamsController?.getResolved() || null,
+  getSourceGeometry: () => analysisState.geometrySource?.values || {},
+  showRings: (values) => { ringListController.setRings(values); if (!analysisState.ringsEnabled) appElements.ringsToggle?.click(); },
+} });
 
 sourceMetadataController = createSourceMetadataController({
   core,

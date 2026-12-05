@@ -7,6 +7,10 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Added
+
+- **ALBIS reads XDS's results: Analysis → XDS Results.** Choose the folder XDS wrote to, and ALBIS shows the space group, cell, resolution and ISa, and the beam centre and distance XDS refined beside the data's own. **Use XDS geometry for rings and d** puts the resolution rings and the d readout where XDS's refinement says they are; a beamline whose files state a beam centre off the detector (as one customer's said 1077, 1107 on an EIGER2 1M) had wrong rings on every frame until now. The section's switch draws the reflections of `XDS_ASCII.HKL` on the frame they were recorded on, coloured by I/σ, with hkl, I/σ and d under the cursor and **Find hkl** to go to a reflection. **Per image** plots scale, mosaicity, strong and overloaded reflections and more from `INTEGRATE.LP` against the frame, and a click goes there; **Statistics…** shows `CORRECT.LP`'s shells, totals and anomalous signal, the lattices from `IDXREF.LP`, and XDS's warnings. **Copy for XDS.INP** copies the geometry ALBIS is using as `ORGX`, `ORGY`, `DETECTOR_DISTANCE` and the rest, for the next run of XDS. The Data tab's geometry file also takes `GXPARM.XDS`, `XPARM.XDS`, `XDS_ASCII.HKL` or `XDS.INP` now.
+
 ### Security
 
 - **The downloads now carry OpenSSL 3.5.10 and SQLite 3.54.1, and on macOS and Linux expat 2.11.0.** The Python interpreter bundled into the macOS, Windows and Linux apps moves to python-build-standalone 20261201 (still Python 3.13.18). This fixes 13 published advisories rated high in the OpenSSL 3.5.9 and SQLite 3.53.1 it replaces. Two high advisories remain on every platform, because no fixed release exists for either yet: one in SQLite, and one in HDF5 2.0.0, which h5py bundles. On Windows the interpreter still uses the expat 2.9.0 that comes with Python itself, which has four high advisories of its own; that changes with a newer Python 3.13 release, not with this update.

@@ -326,4 +326,7 @@ def test_image_geometry_endpoint_rejects_non_expt_override_files(tmp_path: Path)
     )
 
     assert response.status_code == 400
-    assert response.json()["detail"] == "Geometry override must be a DIALS .expt file"
+    assert response.json()["detail"] == (
+        "Geometry override must be a DIALS .expt file or an XDS file"
+        " (GXPARM.XDS, XPARM.XDS, XDS_ASCII.HKL, XDS.INP)"
+    )

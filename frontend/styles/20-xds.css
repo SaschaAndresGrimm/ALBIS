@@ -1,0 +1,287 @@
+/* Analysis -> XDS Results and its Statistics dialog.
+
+   Part of the stylesheet split from style.css; the files load in the order of
+   their numbers (index.html), and that order is the cascade. */
+
+/* The legend's marks: the colours of the reflections on the image
+   (modules/xds_reflection_painter.js), drawn on a patch of the image's own
+   dark, which stays dark in both themes, so the marks read as they do there. */
+:root {
+  --xds-strong: rgba(0, 226, 196, 0.98);
+  --xds-medium: rgba(150, 168, 255, 0.95);
+  --xds-weak: rgba(196, 198, 210, 0.8);
+  --xds-mark-bg: #141518;
+}
+
+:root[data-theme="light"] {
+  --xds-strong: rgba(0, 226, 196, 0.98);
+  --xds-medium: rgba(150, 168, 255, 0.95);
+  --xds-weak: rgba(196, 198, 210, 0.8);
+  --xds-mark-bg: #141518;
+}
+
+.xds-path-field {
+  margin-bottom: var(--space-tight);
+}
+
+.xds-path-field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.xds-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-tight);
+  margin-bottom: var(--space-tight);
+}
+
+.xds-actions .btn {
+  flex: 0 0 auto;
+}
+
+.xds-run {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.xds-run[hidden] {
+  display: none;
+}
+
+/* Label and value pairs: the crystal and the geometry, and the dialog's Overall. */
+.xds-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 12px;
+  margin: 0;
+  padding: var(--space-tight);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-well);
+  font-size: var(--font-size-md);
+}
+
+.xds-facts:empty {
+  display: none;
+}
+
+.xds-facts dt {
+  color: var(--muted);
+}
+
+.xds-facts dd {
+  margin: 0;
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+
+.xds-fact-note {
+  color: var(--muted);
+}
+
+.xds-group-title {
+  margin-top: 4px;
+  color: var(--muted);
+  font-size: var(--font-size-xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.xds-use-geometry.is-disabled {
+  opacity: 0.55;
+}
+
+.xds-reflection-controls {
+  margin-bottom: 0;
+}
+
+.xds-find-field {
+  flex: 1 1 96px;
+  margin: 0;
+}
+
+.xds-find-field input {
+  width: 100%;
+  min-width: 0;
+}
+
+.xds-reflection-controls .btn {
+  min-width: 0;
+}
+
+.xds-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  color: var(--muted-strong);
+  font-size: var(--font-size-sm);
+}
+
+.xds-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xds-legend-item strong {
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+.xds-legend-mark {
+  position: relative;
+  width: 14px;
+  height: 14px;
+  border-radius: var(--radius-sm);
+  background: var(--xds-mark-bg);
+}
+
+.xds-legend-mark::after {
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border: 2px solid var(--xds-medium);
+  transform: rotate(45deg) scale(0.82);
+}
+
+.xds-legend-item.is-strong .xds-legend-mark::after {
+  border-color: var(--xds-strong);
+}
+
+.xds-legend-item.is-weak .xds-legend-mark::after {
+  border-color: var(--xds-weak);
+}
+
+.xds-series-field select {
+  width: 100%;
+}
+
+.xds-plot {
+  display: block;
+  width: 100%;
+  height: 120px;
+  border-radius: var(--radius-sm);
+  cursor: crosshair;
+}
+
+.xds-plot:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring);
+}
+
+.xds-stats-button {
+  align-self: flex-start;
+}
+
+/* The Statistics dialog. */
+.xds-stats-modal-card {
+  width: min(760px, calc(100vw - 32px));
+}
+
+.xds-stats-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+/* Every page in one cell, so the dialog keeps the tallest page's height and
+   does not jump when the tab changes (docs/UI_GUIDE.md › Dialogs). */
+.xds-stats-pages {
+  display: grid;
+  max-height: min(60vh, 520px);
+  overflow: auto;
+}
+
+.xds-stats-page {
+  grid-row: 1;
+  grid-column: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+}
+
+.xds-stats-page[hidden] {
+  display: flex;
+  visibility: hidden;
+}
+
+.xds-stats-page:focus-visible {
+  outline: none;
+  box-shadow: var(--focus-ring-inset);
+}
+
+.xds-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: var(--font-size-sm);
+}
+
+.xds-lead {
+  margin: 0;
+  color: var(--text);
+}
+
+.xds-table-wrap {
+  overflow-x: auto;
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-sm);
+  background: var(--surface-well);
+}
+
+.xds-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.xds-table th,
+.xds-table td {
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  text-align: left;
+  white-space: nowrap;
+}
+
+.xds-table th {
+  color: var(--muted);
+  font-weight: 600;
+}
+
+.xds-table td {
+  color: var(--text);
+}
+
+.xds-table .is-number {
+  text-align: right;
+}
+
+.xds-table tr:last-child td {
+  border-bottom: 0;
+}
+
+.xds-table tr.is-highlighted td {
+  background: var(--accent-soft);
+}
+
+.xds-warnings,
+.xds-file-list {
+  margin: 0;
+  padding-left: 18px;
+  color: var(--text);
+  font-size: var(--font-size-sm);
+}
+
+.xds-warnings li + li,
+.xds-file-list li + li {
+  margin-top: 4px;
+}
+
+.xds-warning-file {
+  color: var(--muted);
+}

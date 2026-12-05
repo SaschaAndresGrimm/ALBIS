@@ -12,6 +12,7 @@ import {
 } from "./overlay_painters.js";
 import { minmaxColorsFor, paintMinMaxMarkers } from "./minmax_finder_painter.js";
 import { imageToneFor, overlayColorsFor } from "./overlay_tone_utils.js";
+import { paintXdsReflections, xdsColorsFor } from "./xds_reflection_painter.js";
 
 export function createOverlayRenderController({
   state,
@@ -249,9 +250,20 @@ export function createOverlayRenderController({
     const peaks =
       analysisState.peaksEnabled && Array.isArray(analysisState.peaks) ? analysisState.peaks : [];
     const extremes = analysisState.minmaxEnabled ? analysisState.minmaxFound || [] : [];
-    if (!peaks.length && !externalPeakSets.length && !extremes.length) return;
+    const reflections = Array.isArray(analysisState.xdsMarkers) ? analysisState.xdsMarkers : [];
+    if (!peaks.length && !externalPeakSets.length && !extremes.length && !reflections.length) return;
 
     const view = currentView();
+    // Under the other markers: XDS's reflections are the background the
+    // Peak Finder's spots and the extremes are read against.
+    paintXdsReflections(peakCtx, {
+      items: reflections,
+      found: analysisState.xdsFound || null,
+      view,
+      width,
+      height,
+      colors: xdsColorsFor(tone),
+    });
     paintPeakMarkers(peakCtx, {
       peaks,
       selectedPeaks: analysisState.selectedPeaks || [],

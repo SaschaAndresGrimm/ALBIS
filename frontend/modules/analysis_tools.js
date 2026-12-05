@@ -18,6 +18,7 @@ import { t } from "./i18n.js";
 export const ANALYSIS_TOOLS = [
   { id: "rings", section: "resolution-rings", group: "diffraction", label: "analysis.rings.section_title", toggleId: "rings-toggle" },
   { id: "peaks", section: "peak-finder", group: "diffraction", label: "analysis.peaks.section_title", toggleId: "peaks-enable" },
+  { id: "xds", section: "xds-results", group: "diffraction", label: "xds.section_title", toggleId: "xds-enable" },
   { id: "flatfield", section: "flatfield", group: "imaging", label: "flatfield.section_title", toggleId: "flat-toggle" },
   { id: "inpainting", section: "inpainting", group: "imaging", label: "inpaint.section_title", toggleId: "inpaint-toggle" },
   { id: "combine", section: "series-summing", group: "processing", label: "series.ui.section_title" },
@@ -33,7 +34,7 @@ const TOOL_IDS = ANALYSIS_TOOLS.map((tool) => tool.id);
  */
 export const TOOL_PRESETS = {
   diffraction: ["flatfield"],
-  imaging: ["rings", "peaks"],
+  imaging: ["rings", "peaks", "xds"],
   everything: [],
 };
 
