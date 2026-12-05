@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import contextlib
 import logging
 import stat
 import threading
@@ -420,3 +421,52 @@ def test_a_failing_hook_does_not_escape_the_timer_thread(monkeypatch) -> None:
     controller.register(_explode)
     assert controller.request(LOGGER, "test") is True
     time.sleep(0.2)
+
+
+def test_two_applies_at_the_same_moment_start_one_worker(tmp_path, monkeypatch) -> None:
+    # A double click or two tabs: both requests used to see `idle` before
+    # either had set `applying`, and both started an installer.
+    installer = tmp_path / "ALBIS-Setup.exe"
+    installer.write_bytes(b"installer")
+    launches: list[object] = []
+    release = threading.Event()
+
+    def _blocking_popen(args, **kwargs):
+        launches.append(args)
+        release.wait(5.0)
+        return object()
+
+    monkeypatch.setattr(module.subprocess, "Popen", _blocking_popen)
+    service, _ = _service(ready=installer)
+
+    # Widen the window between the check and the claim, where the race was.
+    original_refusal = service.refusal_code
+    both_checking = threading.Barrier(2, timeout=1.0)
+
+    def _slow_refusal(**kwargs):
+        # Broken when serialised: the other request is not checking meanwhile.
+        with contextlib.suppress(threading.BrokenBarrierError):
+            both_checking.wait()
+        return original_refusal(**kwargs)
+
+    monkeypatch.setattr(service, "refusal_code", _slow_refusal)
+
+    results: list[dict] = []
+    threads = [
+        threading.Thread(
+            target=lambda: results.append(
+                service.apply(install_kind=INSTALL_KIND_WINDOWS_INSTALLER, allowed=True)
+            )
+        )
+        for _ in range(2)
+    ]
+    try:
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(5.0)
+        time.sleep(0.1)
+        assert [r["status"] for r in results] == ["applying", "applying"]
+        assert len(launches) == 1
+    finally:
+        release.set()

@@ -127,6 +127,11 @@ class UpdateApplyService:
         self._ready_download = ready_download
         self._download_status = download_status
         self._lock = threading.Lock()
+        # Held across the whole check-then-start in `apply()`, which `_lock`
+        # cannot be (the checks call out to the download service). Without it
+        # two requests a moment apart both saw `idle` and both started a
+        # worker: two installers, or two writers to the same AppImage.
+        self._apply_lock = threading.Lock()
         self._state = ApplyState()
 
     # -- state ------------------------------------------------------------
@@ -175,6 +180,12 @@ class UpdateApplyService:
     # -- apply ------------------------------------------------------------
     def apply(
         self, *, install_kind: str, allowed: bool, busy: Sequence[str] = ()
+    ) -> dict[str, object]:
+        with self._apply_lock:
+            return self._start_apply(install_kind=install_kind, allowed=allowed, busy=busy)
+
+    def _start_apply(
+        self, *, install_kind: str, allowed: bool, busy: Sequence[str]
     ) -> dict[str, object]:
         with self._lock:
             if self._state.status in (STATUS_APPLYING, STATUS_APPLIED):
