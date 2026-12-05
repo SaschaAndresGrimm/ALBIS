@@ -38,8 +38,8 @@ authors:
 repository-code: "https://github.com/SaschaAndresGrimm/ALBIS"
 url: "https://github.com/SaschaAndresGrimm/ALBIS"
 license: MIT
-version: 0.50.2
-date-released: 2026-12-03
+version: 0.51.0
+date-released: 2026-12-06
 keywords:
   - image viewer
   - synchrotron
