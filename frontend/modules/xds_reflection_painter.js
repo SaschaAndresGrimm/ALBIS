@@ -12,11 +12,19 @@
  *
  * Zoomed in, the diamond encloses the spot -- SPOT_HALF_PX detector pixels
  * either side, a little more than XDS's beam divergence makes a spot -- so
- * its outline runs round the spot's pixels instead of through them. Zoomed in
- * far enough, each of the view's own reflections carries its hkl, in the
- * resolution rings' label box, placed clear of the labels already drawn; a
- * label that finds no room is left out, the strong reflections first.
- * Labels keep clear of each other and of the middle of every diamond.
+ * its outline runs round the spot's pixels instead of through them.
+ *
+ * Labels (`labelMode`): in "auto", from XDS_LABEL_ZOOM, every reflection
+ * marked. Once the rule was "centred in view", and with Sum on most solid
+ * diamonds had none; then "drawn solid", and a very strong reflection
+ * centred past the summed frames, faint by its share but the brightest spot
+ * on screen, had none. What is marked is labelled, as far as there is room.
+ * "all" labels at any zoom, "off" nothing.
+ * The reflection under the pointer, and the one Find or a click went to,
+ * are labelled at any zoom unless labels are off; the hovered one prefers
+ * the left, away from the cursor readout. Labels sit in the resolution rings'
+ * label box, clear of each other and of the middle of every diamond; one that
+ * finds no room is left out, the strong reflections placed first.
  *
  * Overlay colours are data, the same in both themes, like the rings' and
  * peaks' (frontend/AGENTS.md); the image stays dark in both.
@@ -44,8 +52,9 @@ export function xdsColorsFor(tone) {
 const MIN_HALF_PX = 6;
 /** Half the diamond, in detector pixels, once zoomed in: it encloses the spot. */
 export const SPOT_HALF_PX = 3.2;
-/** Screen pixels per image pixel from which the hkl is written beside each diamond. */
+/** Screen pixels per image pixel from which Auto writes the hkl beside each diamond. */
 export const XDS_LABEL_ZOOM = 6;
+export const XDS_LABEL_MODES = Object.freeze(["auto", "all", "off"]);
 const BAND_ORDER = { strong: 0, medium: 1, weak: 2 };
 
 function diamond(ctx, x, y, half) {
@@ -72,7 +81,18 @@ export function markerHalf(item, zoom, { found = false, uiScale = 1 } = {}) {
 
 export function paintXdsReflections(
   ctx,
-  { items = [], found = null, view, width, height, uiScale = 1, colors = XDS_MARKER_COLORS, labelColors = null } = {},
+  {
+    items = [],
+    found = null,
+    hovered = null,
+    labelMode = "auto",
+    view,
+    width,
+    height,
+    uiScale = 1,
+    colors = XDS_MARKER_COLORS,
+    labelColors = null,
+  } = {},
 ) {
   if (!ctx || !Array.isArray(items) || !items.length) return;
   const ink = markerInkScale(items.length);
@@ -99,20 +119,23 @@ export function paintXdsReflections(
     ctx.lineWidth = (isFound ? 2.6 : 1.5 * ink) * uiScale;
     ctx.strokeStyle = isFound ? colors.found : colors[item.band] || colors.medium;
     ctx.stroke();
-    placed.push({ x: sx - half, y: sy - half, w: 2 * half, h: 2 * half, item, sx, sy, half, isFound });
+    placed.push({ sx, sy, half, item, isFound, isHovered: sameHkl(item, hovered) && item.x === hovered.x });
   }
   ctx.globalAlpha = 1;
-  if (zoom >= XDS_LABEL_ZOOM && labelColors) paintLabels(ctx, placed, { uiScale, labelColors, width, height });
+  if (labelColors && labelMode !== "off") {
+    const byZoom = labelMode === "all" || zoom >= XDS_LABEL_ZOOM;
+    const wanted = placed.filter((entry) => entry.isFound || entry.isHovered || byZoom);
+    paintLabels(ctx, placed, wanted, { uiScale, labelColors, width, height });
+  }
   ctx.restore();
 }
 
 /**
- * hkl labels for the view's own reflections and the one Find went to: the
- * found one first, then strong before weak, each beside its diamond, above
- * and right, else above and left, else below; left out when every place is
- * taken by a label or a diamond.
+ * The labels: the found and the hovered one first, then strong before weak,
+ * each beside its diamond, above and right, else above and left, else below
+ * (the hovered one left first); left out when every place is taken.
  */
-function paintLabels(ctx, placed, { uiScale, labelColors, width, height }) {
+function paintLabels(ctx, placed, wanted, { uiScale, labelColors, width, height }) {
   const fontSize = Math.round(11 * uiScale);
   ctx.font = canvasFont(fontSize);
   ctx.textAlign = "left";
@@ -124,28 +147,34 @@ function paintLabels(ctx, placed, { uiScale, labelColors, width, height }) {
   // the spot is.
   const centre = 4 * uiScale;
   const taken = placed.map(({ sx, sy }) => ({ x: sx - centre, y: sy - centre, w: 2 * centre, h: 2 * centre }));
-  const wanted = placed
-    .filter((entry) => entry.isFound || entry.item.away === 0)
-    .sort(
-      (a, b) =>
-        Number(b.isFound) - Number(a.isFound) ||
-        BAND_ORDER[a.item.band] - BAND_ORDER[b.item.band] ||
-        (b.item.relative ?? 1) - (a.item.relative ?? 1),
-    );
+  wanted.sort(
+    (a, b) =>
+      Number(b.isFound) - Number(a.isFound) ||
+      Number(b.isHovered) - Number(a.isHovered) ||
+      BAND_ORDER[a.item.band] - BAND_ORDER[b.item.band] ||
+      (b.item.relative ?? 1) - (a.item.relative ?? 1),
+  );
   const labels = [];
   for (const entry of wanted) {
     const text = hklLabel(entry.item);
     const boxW = ctx.measureText(text).width + 2 * padX;
     const gap = 2 * uiScale;
-    const spots = [
-      { x: entry.sx + entry.half * 0.5 + gap, y: entry.sy - entry.half * 0.5 - boxH - gap },
-      { x: entry.sx - entry.half * 0.5 - gap - boxW, y: entry.sy - entry.half * 0.5 - boxH - gap },
-      { x: entry.sx - boxW / 2, y: entry.sy + entry.half + gap },
-    ];
+    const right = { x: entry.sx + entry.half * 0.5 + gap, y: entry.sy - entry.half * 0.5 - boxH - gap };
+    const left = { x: entry.sx - entry.half * 0.5 - gap - boxW, y: entry.sy - entry.half * 0.5 - boxH - gap };
+    const below = { x: entry.sx - boxW / 2, y: entry.sy + entry.half + gap };
+    // The cursor readout opens to the right of the pointer.
+    const spots = entry.isHovered ? [left, right, below] : [right, left, below];
     const others = (box) => taken.some((other) => overlaps(box, other)) || labels.some((other) => overlaps(box, other));
     const box = spots
       .map((spot) => ({ x: spot.x, y: spot.y, w: boxW, h: boxH }))
-      .find((candidate) => candidate.x >= 0 && candidate.y >= 0 && candidate.x + candidate.w <= width && candidate.y + candidate.h <= height && (entry.isFound || !others(candidate)));
+      .find(
+        (candidate) =>
+          candidate.x >= 0 &&
+          candidate.y >= 0 &&
+          candidate.x + candidate.w <= width &&
+          candidate.y + candidate.h <= height &&
+          (entry.isFound || entry.isHovered || !others(candidate)),
+      );
     if (!box) continue;
     labels.push(box);
     ctx.fillStyle = labelColors.labelBox;

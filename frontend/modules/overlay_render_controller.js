@@ -259,6 +259,8 @@ export function createOverlayRenderController({
     paintXdsReflections(peakCtx, {
       items: reflections,
       found: analysisState.xdsFound || null,
+      hovered: analysisState.xdsHovered || null,
+      labelMode: analysisState.xdsLabelMode || "auto",
       view,
       width,
       height,

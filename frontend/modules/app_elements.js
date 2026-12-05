@@ -344,6 +344,7 @@ export function queryAppElements(doc = document) {
     xdsReflections: byId("xds-reflections"),
     xdsSpreadAuto: byId("xds-spread-auto"),
     xdsSpread: byId("xds-spread"),
+    xdsLabels: byId("xds-labels"),
     xdsFind: byId("xds-find"),
     xdsFindNext: byId("xds-find-next"),
     xdsReflectionHint: byId("xds-reflection-hint"),

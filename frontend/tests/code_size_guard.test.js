@@ -55,12 +55,12 @@ const LINE_BASELINE = {
   // title (+1 Whole frame button; the PNG buttons share the action rows).
   // -8 for the box's Start/End fields (+6) and Copy (+1), with the circle's
   // centre and radius fields written one label to a line (-15).
-  // +112 for Analysis -> XDS Results: its section in four groups (the run,
-  // geometry, reflections with the Auto toggle and Find, and the per-image
+  // +116 for Analysis -> XDS Results: its section in four groups (the run,
+  // geometry, reflections with the Auto toggle, Labels and Find, and the per-image
   // plot card with the ROI plots' controls), its Statistics dialog with four
   // tabs, and its Settings -> Tools entry. Markup lives here; the facts and
   // the dialog's tables are built by xds_facts.js and xds_stats_dialog.js.
-  "frontend/index.html": 2679,
+  "frontend/index.html": 2683,
 };
 
 // The only modules that call fetch() themselves: http.js, which every other

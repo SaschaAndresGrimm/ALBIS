@@ -75,20 +75,46 @@ describe("paintXdsReflections", () => {
     expect(inks[0].alpha).toBeLessThan(inks[1].alpha);
   });
 
-  it("labels the frame's own reflections in the ring labels' box, with a true minus, when zoomed in", () => {
+  it("labels every marked reflection when zoomed in, faint ones too, with a true minus", () => {
+    // A very strong reflection centred past the summed frames is faint by
+    // its share and still the brightest spot on screen: it needs its hkl.
     const far = recorder();
     paintXdsReflections(far.ctx, { items: [item()], view: view(1), width: 500, height: 500, labelColors: LABEL_COLORS });
     expect(texts(far.calls)).toEqual([]);
     const near = recorder();
     paintXdsReflections(near.ctx, {
-      items: [item({ h: 12, k: 4, l: -26 }), item({ x: 30, away: 1, relative: 0.5 })],
+      items: [item({ h: 12, k: 4, l: -26 }), item({ x: 60, h: 7, away: 3, share: 0.1, relative: 0.15 })],
       view: view(XDS_LABEL_ZOOM),
       width: 5000,
       height: 5000,
       labelColors: LABEL_COLORS,
     });
-    expect(texts(near.calls)).toEqual(["12 4 −26"]);
+    expect(texts(near.calls).sort()).toEqual(["12\u20024\u2002\u221226", "7\u20022\u20023"]);
     expect(near.calls.some((call) => call.op === "box" && call.style === "box")).toBe(true);
+  });
+
+  it("labels the reflection under the pointer at any zoom, unless labels are off", () => {
+    const hovered = item({ h: 3 });
+    const shown = recorder();
+    paintXdsReflections(shown.ctx, { items: [hovered], hovered, view: view(1), width: 500, height: 500, labelColors: LABEL_COLORS });
+    expect(texts(shown.calls)).toEqual(["3\u20022\u20023"]);
+    const off = recorder();
+    paintXdsReflections(off.ctx, {
+      items: [hovered],
+      hovered,
+      labelMode: "off",
+      view: view(XDS_LABEL_ZOOM),
+      width: 5000,
+      height: 5000,
+      labelColors: LABEL_COLORS,
+    });
+    expect(texts(off.calls)).toEqual([]);
+  });
+
+  it("labels at any zoom with All", () => {
+    const { ctx, calls } = recorder();
+    paintXdsReflections(ctx, { items: [item()], labelMode: "all", view: view(1), width: 500, height: 500, labelColors: LABEL_COLORS });
+    expect(texts(calls)).toHaveLength(1);
   });
 
   it("leaves out a label with no room, the strong reflection's placed first", () => {

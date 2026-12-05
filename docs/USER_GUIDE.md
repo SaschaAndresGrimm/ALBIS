@@ -688,14 +688,22 @@ With **Sum** on, the summed frames count together. The line under the controls
 counts the reflections centred on the frame on screen by I/σ; the summary in
 the section's title adds how many nearby ones are marked too.
 
-Zoomed in, a diamond encloses its spot rather than covering it, and from about
-6× each reflection centred on the frame is labelled with its hkl (with a true
-minus: 12 4 −26) in the same box as the ring labels; where labels would
-overlap, the strong reflections keep theirs. Pointing at a reflection adds its
-hkl, I/σ, d and the share of it on this frame to the cursor readout. A click
-on it pins it: it stays marked, and the line under the controls gives its I,
-σ, I/σ, d, the frame it is centred on and the share on this one. Click
-elsewhere to let it go. **Find hkl** takes three indices (`0 0 6`), goes to the
+
+Zoomed in, a diamond encloses its spot rather than covering it. **Labels**
+chooses when a diamond carries its hkl (with a true minus: 12 4 −26, in the
+same box as the ring labels): **Auto**, from about 6×, labels every marked
+reflection, faint ones too (a very strong reflection centred a few frames away
+is faint by its share and can still be the brightest spot); **All** labels
+them at any zoom;
+**Off** labels nothing, for a clean picture. Where labels would overlap, the
+strong reflections keep theirs. Unless labels are off, the reflection under
+the pointer is labelled at any zoom, on the side away from the cursor readout,
+and the readout adds its hkl, I/σ, its share of the frame and the frame it is
+centred on. A click on it pins it: it stays marked, and the line under the
+controls gives its I, σ, I/σ, d, the frame it is centred on and the share on
+this one. Click elsewhere to let it go. With **Sum** on, the counts and shares
+are for all the summed frames and say *in view*.
+**Find hkl** takes three indices (`0 0 6`), goes to the
 frame of the first observation of that reflection and centres the view on it;
 **Next** goes to the next one. The indices are those of `XDS_ASCII.HKL`, so a
 symmetry mate is a different reflection.

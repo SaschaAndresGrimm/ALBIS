@@ -119,6 +119,7 @@ function setup({ file = "data/collect_01_00001_master.h5", origin = "" } = {}) {
     <button id="anyway" hidden></button></div>
     <div id="reflections" hidden>
       <input id="auto" type="checkbox" /><input id="spread" type="number" />
+      <select id="labels"><option value="auto"></option><option value="all"></option><option value="off"></option></select>
       <input id="find" /><button id="find-next"></button>
       <strong id="strong"></strong><strong id="medium"></strong><strong id="weak"></strong>
       <div id="reflection-hint"></div>
@@ -170,6 +171,7 @@ function setup({ file = "data/collect_01_00001_master.h5", origin = "" } = {}) {
       xdsReflections: byId("reflections"),
       xdsSpreadAuto: byId("auto"),
       xdsSpread: byId("spread"),
+      xdsLabels: byId("labels"),
       xdsFind: byId("find"),
       xdsFindNext: byId("find-next"),
       xdsReflectionHint: byId("reflection-hint"),
@@ -401,6 +403,35 @@ describe("XDS Results: reflections", () => {
     wrap.dispatchEvent(new MouseEvent("pointerup", { button: 0, clientX: 6, clientY: 5 }));
     expect(analysisState.xdsFound).toMatchObject({ h: 0, k: 0, l: 6 });
     expect(byId("reflection-hint").textContent).toContain("0 0 6: I 1,108 ± 48");
+  });
+
+  it("says in view, not on frame, with Sum on, and names the frame a reflection is centred on", async () => {
+    const { controller, state, byId } = setup();
+    state.frameSum = 10;
+    controller.onFrameChange();
+    await controller.loadRun("xds");
+    switchOn(byId);
+    await flush();
+    expect(byId("summary").textContent).toMatch(/in view/);
+    const note = controller.cursorNote(123 * 1030 + 435);
+    expect(note).toMatch(/% in view/);
+    expect(note).toContain("centred on frame 11");
+  });
+
+  it("labels the reflection under the pointer, and keeps the Labels choice", async () => {
+    const { controller, byId, analysisState } = setup();
+    controller.onFrameChange();
+    await controller.loadRun("xds");
+    switchOn(byId);
+    await flush();
+    controller.cursorNote(123 * 1030 + 435);
+    expect(analysisState.xdsHovered).toMatchObject({ h: 0, k: 0, l: 6 });
+    byId("wrap").dispatchEvent(new MouseEvent("pointerleave"));
+    expect(analysisState.xdsHovered).toBeNull();
+    byId("labels").value = "off";
+    byId("labels").dispatchEvent(new Event("change"));
+    expect(analysisState.xdsLabelMode).toBe("off");
+    expect(JSON.parse(localStorage.getItem(XDS_PREFS_STORAGE_KEY)).labels).toBe("off");
   });
 
   it("goes to each observation Find hkl finds", async () => {

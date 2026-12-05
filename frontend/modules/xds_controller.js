@@ -43,6 +43,7 @@ import { getGeometryScopeKey } from "./geometry_override_utils.js";
 import { createXdsFramePlot } from "./xds_frame_plot.js";
 import { createXdsStatsDialog } from "./xds_stats_dialog.js";
 import { exportPlotCsv, exportPlotPng } from "./xds_plot_export.js";
+import { XDS_LABEL_MODES } from "./xds_reflection_painter.js";
 import { buildFacts } from "./xds_facts.js";
 import {
   XDS_SPREAD_DEFAULT,
@@ -115,6 +116,7 @@ export function createXdsController({ core, state, analysisState, elements, call
     xdsReflections,
     xdsSpreadAuto,
     xdsSpread,
+    xdsLabels,
     xdsFind,
     xdsFindNext,
     xdsReflectionHint,
@@ -154,6 +156,7 @@ export function createXdsController({ core, state, analysisState, elements, call
   let spread = clampSpread(prefs.spread ?? XDS_SPREAD_DEFAULT);
   let seriesKey = typeof prefs.series === "string" ? prefs.series : "scale";
   let series2Key = typeof prefs.series2 === "string" ? prefs.series2 : "";
+  let labelMode = XDS_LABEL_MODES.includes(prefs.labels) ? prefs.labels : "auto";
   let recent = withRecent(prefs.recent, "");
   // The runs whose geometry choice differs from the default, by folder: a
   // refined run's switched off ("folder"), a starting one's switched on
@@ -181,6 +184,8 @@ export function createXdsController({ core, state, analysisState, elements, call
 
   analysisState.xdsMarkers = [];
   analysisState.xdsFound = null;
+  analysisState.xdsHovered = null;
+  analysisState.xdsLabelMode = labelMode;
 
   const plot =
     xdsPlot && xdsPlotCard
@@ -226,6 +231,7 @@ export function createXdsController({ core, state, analysisState, elements, call
       spread,
       series: seriesKey,
       series2: series2Key,
+      labels: labelMode,
       recent,
       geometryOff: [...geometryChoice].slice(-MAX_REMEMBERED_RUNS),
     });
@@ -414,6 +420,12 @@ export function createXdsController({ core, state, analysisState, elements, call
     return viewFrames({ frameIndex: state.frameIndex, frameSum: state.frameSum, frameCount: state.frameCount });
   }
 
+  /** Whether the view is several frames (Sum on): the counts and shares say "in view". */
+  function summed() {
+    const current = view();
+    return current.last > current.first;
+  }
+
   /** null for Auto, else the frames either side; Auto needs the widths a file may lack. */
   function spreadInUse() {
     if (!spreadAuto) return spread;
@@ -547,23 +559,35 @@ export function createXdsController({ core, state, analysisState, elements, call
   }
 
   /** hkl, I/σ, d and its share of this frame, for the cursor readout. */
+  /** The reflection under the pointer: labelled on the image while it is there. */
+  function setHovered(item) {
+    if (item === hovered) return;
+    hovered = item;
+    analysisState.xdsHovered = item;
+    scheduleOverlay();
+  }
+
   function cursorNote(index) {
     const markers = analysisState.xdsMarkers;
-    hovered = null;
-    if (!enabled || !markers?.length || !state.width) return "";
+    if (!enabled || !markers?.length || !state.width) {
+      setHovered(null);
+      return "";
+    }
     const ix = index % state.width;
     const iy = Math.floor(index / state.width);
     const radius = Math.max(2, 8 / (state.zoom || 1));
     const item = nearestReflection(markers, ix, iy, radius);
+    setHovered(item);
     if (!item) return "";
-    hovered = item;
     const share = percent(item.share);
     // No d: the readout gives the pixel's own already.
-    const note = t("xds.cursor_note", {
+    let note = t("xds.cursor_note", {
       hkl: hklText(item),
       i_sigma: Number.isFinite(item.iSigma) ? item.iSigma.toFixed(1) : "–",
     });
-    return share === null ? note : note + t("xds.cursor_share", { share });
+    if (share !== null) note += t(summed() ? "xds.cursor_share_view" : "xds.cursor_share", { share });
+    // Which frame it is centred on: with Sum on, the view is a range.
+    return note + t("xds.cursor_centre", { frame: Math.floor(item.z) + 1 });
   }
 
   function pinnedText(item) {
@@ -576,7 +600,7 @@ export function createXdsController({ core, state, analysisState, elements, call
       d: Number.isFinite(item.d) ? item.d.toFixed(2) : "–",
       frame: Math.floor(item.z) + 1,
     });
-    return share === null ? text : text + t("xds.pinned_share", { share });
+    return share === null ? text : text + t(summed() ? "xds.pinned_share_view" : "xds.pinned_share", { share });
   }
 
   /** A click on a reflection pins it: marked, and described under the legend. */
@@ -629,6 +653,7 @@ export function createXdsController({ core, state, analysisState, elements, call
     if (xdsCountMedium) xdsCountMedium.textContent = String(count("medium"));
     if (xdsCountWeak) xdsCountWeak.textContent = String(count("weak"));
     if (xdsSpreadAuto) xdsSpreadAuto.checked = spreadAuto;
+    if (xdsLabels && document.activeElement !== xdsLabels) xdsLabels.value = labelMode;
     if (xdsSpread) {
       xdsSpread.disabled = spreadAuto;
       if (document.activeElement !== xdsSpread) xdsSpread.value = String(spread);
@@ -749,8 +774,12 @@ export function createXdsController({ core, state, analysisState, elements, call
       if (aside) setSummaryChip(xdsSummaryEl, t("xds.summary.set_aside"), "warning");
       else if (!enabled) setSummaryChip(xdsSummaryEl, t("xds.summary.loaded"));
       else if (!state.hasFrame) setSummaryChip(xdsSummaryEl, t("summary.waiting_frame"));
-      else if (nearby) setSummaryChip(xdsSummaryEl, t("xds.summary.count_nearby", { count: onView, nearby }), "active");
-      else setSummaryChip(xdsSummaryEl, t("xds.summary.count", { count: onView }), "active");
+      else {
+        // With Sum on, "on frame" would be wrong: the view is several frames.
+        const key = summed() ? "xds.summary.count_view" : "xds.summary.count";
+        if (nearby) setSummaryChip(xdsSummaryEl, t(`${key}_nearby`, { count: onView, nearby }), "active");
+        else setSummaryChip(xdsSummaryEl, t(key, { count: onView }), "active");
+      }
     }
     setControlAvailability(xdsFindNext, summary?.reflections ? "" : t("xds.reflections.none_in_run"));
     if (xdsFind) xdsFind.disabled = !summary?.reflections;
@@ -841,6 +870,12 @@ export function createXdsController({ core, state, analysisState, elements, call
     savePrefs();
     updateReflections();
   });
+  xdsLabels?.addEventListener("change", () => {
+    labelMode = XDS_LABEL_MODES.includes(xdsLabels.value) ? xdsLabels.value : "auto";
+    analysisState.xdsLabelMode = labelMode;
+    savePrefs();
+    scheduleOverlay();
+  });
   xdsFind?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -874,6 +909,7 @@ export function createXdsController({ core, state, analysisState, elements, call
   canvasWrap?.addEventListener("pointerdown", (event) => {
     press = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
   });
+  canvasWrap?.addEventListener("pointerleave", () => setHovered(null));
   canvasWrap?.addEventListener("pointerup", (event) => {
     if (!press || !enabled) return;
     const still = Math.hypot(event.clientX - press.x, event.clientY - press.y) < 4;
