@@ -63,6 +63,20 @@ def test_openapi_uses_typed_models_for_files_hdf5_and_frames() -> None:
     assert image_geometry_ref.endswith("/ImageGeometryResponse")
 
 
+def test_openapi_uses_typed_models_for_xds_results() -> None:
+    """The XDS endpoints answer with their models, so a client can rely on the shape."""
+    spec = TestClient(app).get("/openapi.json").json()
+
+    def ref(path: str) -> str:
+        return spec["paths"][path]["get"]["responses"]["200"]["content"]["application/json"][
+            "schema"
+        ]["$ref"]
+
+    assert ref("/api/xds/run").endswith("/XdsRunResponse")
+    assert ref("/api/xds/reflections").endswith("/XdsReflectionsResponse")
+    assert ref("/api/xds/find").endswith("/XdsReflectionsResponse")
+
+
 def test_openapi_documents_binary_payload_headers() -> None:
     client = TestClient(app)
     spec = client.get("/openapi.json").json()

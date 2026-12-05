@@ -23,8 +23,10 @@ from ..api_models import (
 )
 from ..detector_profiles import ring_meta
 from ..image_formats import _resolve_series_files
+from ..services import xds_run
 from ..services.frame_window import MAX_FRAME_WINDOW, reduce_frames, series_window_files
 from ..services.hdf5_open import HDF5_EXTS
+from ..services.xds_files import XdsFormatError, is_xds_geometry_name
 from .binary_response_utils import (
     add_optional_header,
     build_binary_headers,
@@ -150,6 +152,16 @@ class StreamRouteDeps:
     resolve_series_files: Callable[[Path], tuple[list[Path], int]] = _resolve_series_files
 
 
+def _xds_geometry(path: Path) -> dict[str, Any]:
+    """One XDS file's detector, or a 404/422 that says why there is none."""
+    try:
+        return xds_run.geometry_payload(path)
+    except FileNotFoundError as exc:
+        raise HTTPException(status_code=404, detail="Geometry file not found") from exc
+    except (XdsFormatError, OSError) as exc:
+        raise HTTPException(status_code=422, detail=f"{path.name}: {exc}") from exc
+
+
 def register_stream_routes(app: FastAPI, deps: StreamRouteDeps) -> None:
     def _read_pixels(path: Path, ext: str, index: int) -> Any:
         if ext in {".tif", ".tiff"}:
@@ -254,7 +266,8 @@ def register_stream_routes(app: FastAPI, deps: StreamRouteDeps) -> None:
     ) -> ImageGeometryResponse:
         """Resolve optional detector geometry metadata for supported image files.
 
-        In order: `geometry_file` when given; for the DLS I23 PILATUS 12M, an
+        In order: `geometry_file` when given (a DIALS `.expt`, or an XDS
+        GXPARM.XDS, XPARM.XDS, XDS_ASCII.HKL or XDS.INP); for the DLS I23 PILATUS 12M, an
         `imported.expt` next to the image or in `P12M_geometry/` beside it, then
         the detector's built-in geometry (CBF and DECTRIS TIFF); for HDF5, the
         geometry an ALBIS sum embedded, then that of its source image. Anything
@@ -264,9 +277,13 @@ def register_stream_routes(app: FastAPI, deps: StreamRouteDeps) -> None:
         geometry_path = None
         if geometry_file:
             geometry_path = deps.resolve_optional_path(geometry_file)
+            if is_xds_geometry_name(geometry_path.name):
+                return ImageGeometryResponse(**_xds_geometry(geometry_path))
             if geometry_path.suffix.lower() != ".expt":
                 raise HTTPException(
-                    status_code=400, detail="Geometry override must be a DIALS .expt file"
+                    status_code=400,
+                    detail="Geometry override must be a DIALS .expt file or an XDS file"
+                    " (GXPARM.XDS, XPARM.XDS, XDS_ASCII.HKL, XDS.INP)",
                 )
         payload = deps.pilatus_image_geometry(path, geometry_path, deps.companion_files)
         deps.logger.debug("Image geometry (%s): %s", path.name, payload.get("mode"))

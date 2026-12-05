@@ -691,3 +691,139 @@ class QuitResponse(_StrictModel):
 class UpdateHandoffResponse(QuitResponse):
     # The download that was shown, so the stopped page can say where it is.
     path: str
+
+
+# ---- XDS processing results (services/xds_run.py) ----------------------------
+
+
+class XdsGeometryResponse(_StrictModel):
+    # The file it came from, and whether XDS refined it ("refined") or it is
+    # the starting value XDS.INP gave ("starting").
+    file: str
+    kind: Literal["refined", "starting"]
+    # XDS's own numbers, as in its files: pixels counted from 1.
+    orgx: float
+    orgy: float
+    distance_mm: float
+    wavelength_a: float | None = None
+    nx: int
+    ny: int
+    qx: float
+    qy: float
+    # Where the beam meets the detector, in ALBIS's pixels (from 0).
+    center_x_px: float | None = None
+    center_y_px: float | None = None
+
+
+class XdsDataResponse(_StrictModel):
+    template: str = ""
+    data_range: list[int] | None = None
+    oscillation_range: float | None = None
+    friedels_law: str | None = None
+
+
+class XdsCrystalResponse(_StrictModel):
+    space_group: int | None = None
+    cell: list[float] | None = None
+    isa: float | None = None
+    wilson_b: float | None = None
+
+
+class XdsShellResponse(_StrictModel):
+    d_min: float | None = None
+    d_max: float | None = None
+    observed: float
+    unique: float
+    possible: float
+    completeness: float
+    r_observed: float
+    r_expected: float
+    compared: float
+    i_sigma: float
+    r_meas: float
+    cc_half: float
+    cc_half_significant: bool = False
+    anomalous_corr: float | None = None
+    anomalous_significant: bool | None = None
+    sig_ano: float | None = None
+    n_ano: float | None = None
+
+
+class XdsStatisticsResponse(_StrictModel):
+    shells: list[XdsShellResponse] = Field(default_factory=list)
+    total: XdsShellResponse | None = None
+
+
+class XdsLatticeResponse(_StrictModel):
+    character: int
+    lattice: str
+    quality: float
+    cell: list[float]
+    plausible: bool
+
+
+class XdsIndexingResponse(_StrictModel):
+    indexed: int | None = None
+    spots: int | None = None
+    lattices: list[XdsLatticeResponse] = Field(default_factory=list)
+
+
+class XdsSeriesResponse(_StrictModel):
+    # scale, nstrong, novl, nrej, sigmab, sigmar, nbkg, newald, ier (images
+    # INTEGRATE could not read), spot_sd_px, spindle_sd_deg, mosaicity_deg,
+    # distance_mm, beam_x_px, beam_y_px (per block, as steps),
+    # colspot_nstrong, init_background.
+    key: str
+    source: str
+    # XDS's image numbers, counted from 1.
+    images: list[int]
+    values: list[float]
+
+
+class XdsFileNoteResponse(_StrictModel):
+    file: str
+    message: str = ""
+    text: str = ""
+
+
+class XdsReflectionCountResponse(_StrictModel):
+    file: str
+    count: int
+
+
+class XdsRunResponse(_StrictModel):
+    folder: str
+    files: list[str]
+    missing: list[str]
+    problems: list[XdsFileNoteResponse] = Field(default_factory=list)
+    geometry: XdsGeometryResponse | None = None
+    data: XdsDataResponse
+    crystal: XdsCrystalResponse
+    statistics: XdsStatisticsResponse | None = None
+    indexing: XdsIndexingResponse | None = None
+    per_image: list[XdsSeriesResponse] = Field(default_factory=list)
+    reflections: XdsReflectionCountResponse | None = None
+    warnings: list[XdsFileNoteResponse] = Field(default_factory=list)
+
+
+class XdsReflectionsResponse(_StrictModel):
+    # ALBIS frames (from 0) asked for, inclusive, and how many reflections
+    # are centred on them; `truncated` when more than the lists hold.
+    first: int
+    last: int
+    total: int
+    truncated: bool
+    h: list[int]
+    k: list[int]
+    l: list[int]  # noqa: E741 - the Miller index
+    # Position in ALBIS's pixels (from 0) and along the rotation, where frame
+    # i covers [i, i+1).
+    x: list[float | None]
+    y: list[float | None]
+    z: list[float | None]
+    intensity: list[float | None]
+    sigma: list[float | None]
+    i_sigma: list[float | None]
+    d: list[float | None]
+    peak: list[float | None] | None = None
+    corr: list[float | None] | None = None
