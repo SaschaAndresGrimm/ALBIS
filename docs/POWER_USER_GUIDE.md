@@ -169,7 +169,7 @@ and the viewer starts normally.
 - `frame_cache_mb` (`integer`, default `256`, clamped `0..4096`, also in **Settings -> Viewer**): Memory for recently viewed frames, so stepping back to one costs no transfer; `0` turns it off. It is a memory budget rather than a frame count because a frame is about 4 MB on an EIGER 1M and 18 MB on a 4M. HDF5 stacks only: frames are never cached while autoload or a watch runs (the file may still be growing), nor from live sources or multi-file series.
 - `detector_control` (`boolean`, default `false`, beta): Shows the **Detector** tab, a quick-test tool for a DECTRIS detector over SIMPLON (see [Test a detector](USER_GUIDE.md#test-a-detector-beta)). It is not a control system. While off, `/api/detector/*` answers 404. Anyone who can open ALBIS can use it once it is on, so leave it off on a shared instance.
 - `pixel_mask` (`boolean`, default `false`, beta, also in **Settings -> Tools**): Shows **Data → Pixel Mask**, to edit and save the mask in use, and, with `detector_control`, to open and replace a detector's mask (see [Pixel masks](USER_GUIDE.md#pixel-masks-beta)). A detector's mask is saved in `masks/` under `data.root`, and the one it replaces in `masks/backups/`. While off, `/api/pixel-mask/*` answers 404.
-- `hidden_tools` (`array of strings`, default `[]`, also in **Settings -> Tools**): Analysis tools to leave out of the Analysis tab: any of `rings`, `peaks`, `flatfield`, `inpainting`, `combine`, `minmax`. Unknown names are ignored. It lists the hidden tools rather than the shown ones, so a tool added in a later release appears unless someone hides it.
+- `hidden_tools` (`array of strings`, default `[]`, also in **Settings -> Tools**): Analysis tools to leave out of the Analysis tab: any of `rings`, `peaks`, `xds`, `flatfield`, `inpainting`, `combine`, `minmax`. Unknown names are ignored. It lists the hidden tools rather than the shown ones, so a tool added in a later release appears unless someone hides it.
 - `known_detectors_file` (`string`, default empty): Where the [known detectors](USER_GUIDE.md#known-detectors) are kept; empty means `~/.config/albis/known_detectors.json`. A relative path is taken from the config file's folder. Point several installations at one file, on a network drive say, to share a lab-wide list; each change re-reads the file first, so their changes add up.
 
 The two beta keys and their endpoints may change in any release (see
@@ -347,7 +347,8 @@ from `/Applications` once, or register it by hand:
 Most detectors are flat, and distance, pixel size and beam centre describe them
 completely. A detector that is not flat — the half-cylinder PILATUS 12M at
 Diamond I23, a detector made of tilted modules — needs a description of each
-panel. ALBIS reads that from a DIALS experiment file (`.expt`).
+panel. ALBIS reads that from a DIALS experiment file (`.expt`), and a flat
+detector's refined pose from XDS's files.
 
 ### Where ALBIS gets a geometry
 
@@ -387,6 +388,19 @@ Everything else is ignored: the wavelength (the photon energy comes from the
 image metadata, or from the override), the goniometer, scan, crystal, masks,
 trusted range, gain, and sensor thickness. ALBIS applies no parallax
 correction.
+
+### XDS files
+
+A `GXPARM.XDS` or `XPARM.XDS` (the layout XDS writes since 2012, whose first
+line names the file), the header of an unmerged `XDS_ASCII.HKL`, or an
+`XDS.INP` also works as the geometry file; **Analysis → XDS Results** sets one
+from a run. ALBIS reads one flat detector from it: `NX`, `NY`, `QX`, `QY`,
+`ORGX`, `ORGY`, the distance, the detector's x and y axes and the incident beam
+direction, and turns the laboratory frame so that the beam travels along +z.
+A detector of several segments is refused. XDS counts pixels from 1, with the
+centre of the first pixel at 1.0: XDS's `ORGX` 482.96 is ALBIS's 481.96. An
+`XDS.INP` holds the values XDS started from, before refinement; prefer
+`GXPARM.XDS`, written after CORRECT's final refinement.
 
 The distance and beam centre from a file you choose are used as they are: that
 file is a calibration. For the I23 detector's automatic geometry they come from

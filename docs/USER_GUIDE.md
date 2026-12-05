@@ -28,6 +28,7 @@ reference of the same material.
 - [Measure a region](#measure-a-region)
 - [Resolution rings and reflections](#resolution-rings-and-reflections)
 - [Min/Max Finder](#minmax-finder)
+- [XDS results](#xds-results)
 - [Get data back out](#get-data-back-out)
 - [Compare two views](#compare-two-views)
 
@@ -639,6 +640,112 @@ absolute extremes of one frame.
 
 ---
 
+## XDS results
+
+**In short:**
+
+1. Open the data set, then the **Analysis** tab, and open **XDS Results**.
+2. **Browse…** to the folder XDS wrote its files to (the one with `XDS.INP`,
+   `CORRECT.LP`, `XDS_ASCII.HKL` …), type its path, or pick it under
+   **Recent runs…**.
+3. Switch the section on to see XDS's reflections on the image. The rings and
+   the cursor's **d** already use XDS's refined geometry.
+
+**XDS Results** shows an [XDS](https://xds.mr.mpg.de) processing run beside
+the data it was made from. ALBIS reads the files XDS writes and changes none
+of them; any of them may be missing, and what each missing one costs is listed
+under **Statistics… → Files**. Once loaded, the run is shown by its folder's
+name, with **Change…** to pick another and **Clear** to put it away.
+
+**The run** lists the space group, cell, resolution and ISa, completeness, CC½
+and the anomalous correlation from `CORRECT.LP`, and the beam centre and
+distance XDS refined, with the data's own values beside them. When the data's
+beam centre lies off the detector, as it does when a beamline never set it, the
+line says so. **Statistics…** opens the details (below).
+
+**Geometry.** **Use XDS geometry for rings and d** is on by default when XDS
+refined the geometry: `GXPARM.XDS`, written after XDS's final refinement, if
+the folder has it, else `XPARM.XDS` or the header of `XDS_ASCII.HKL`. The
+resolution rings, the cursor's **d** and the Peak Finder's d column then use
+XDS's beam centre, distance, detector orientation and beam direction, and the
+geometry line of **Resolution Rings** is tagged *XDS*. A run with only
+`XDS.INP` has starting values, not refined ones, so the box starts unticked
+there. This leaves [Detector geometry](#detector-geometry)'s **Override
+manually** alone; a geometry file you chose there yourself takes precedence
+while its override is on, and the hint under the box says so. Untick the box
+to go back to the data's own geometry; ALBIS remembers the choice for that run.
+
+**Reflections on the image.** The switch in the section's title draws the
+reflections XDS integrated (`XDS_ASCII.HKL`) as diamonds: teal for I/σ of 10
+and more, blue for 1 to 10, grey below 1. A reflection is recorded over several
+frames, as wide as XDS's reflecting range makes it (and wider near the rotation
+axis), so with **Frames** on **Auto** every reflection with part of its
+intensity on the frame on screen is marked, solid where the frame holds most of
+it and fainter over its tails. Every spot on the image then has a marker, even
+when its reflection is centred a few frames away. Switch **Auto** off and set
+a number to mark only the reflections centred within that many frames instead.
+With **Sum** on, the summed frames count together. The line under the controls
+counts the reflections centred on the frame on screen by I/σ; the summary in
+the section's title adds how many nearby ones are marked too.
+
+
+Zoomed in, a diamond encloses its spot rather than covering it. **Labels**
+chooses when a diamond carries its hkl (with a true minus: 12 4 −26, in the
+same box as the ring labels): **Auto**, from about 6×, labels every marked
+reflection, faint ones too (a very strong reflection centred a few frames away
+is faint by its share and can still be the brightest spot); **All** labels
+them at any zoom;
+**Off** labels nothing, for a clean picture. Where labels would overlap, the
+strong reflections keep theirs. Unless labels are off, the reflection under
+the pointer is labelled at any zoom, on the side away from the cursor readout,
+and the readout adds its hkl, I/σ, its share of the frame and the frame it is
+centred on. A click on it pins it: it stays marked, and the line under the
+controls gives its I, σ, I/σ, d, the frame it is centred on and the share on
+this one. Click elsewhere to let it go. With **Sum** on, the counts and shares
+are for all the summed frames and say *in view*.
+**Find hkl** takes three indices (`0 0 6`), goes to the
+frame of the first observation of that reflection and centres the view on it;
+**Next** goes to the next one. The indices are those of `XDS_ASCII.HKL`, so a
+symmetry mate is a different reflection.
+
+**Per image** plots values of `INTEGRATE.LP` against the frame: the scale, the
+strong, overloaded or unexpected reflections, the reflecting range (σR,
+mosaicity) and beam divergence (σB), and, per block of images, the refined
+mosaicity, spot and spindle position errors, distance and beam position. The
+strong pixels per frame from `COLSPOT.LP` and the background from `INIT.LP` are
+there too when the run has them. Choose a second value in the second list to
+plot it on its own axis on the right, in its own colour; scale and mosaicity
+together show radiation damage well. The plot handles like the ROI plots: the
+frames on screen are shaded and marked with the orange line; click to go to a
+frame (or use the arrow keys once the plot has focus); drag to pan along the
+frames; the wheel or a pinch zooms, Shift-drag zooms into a box, a
+double-click shows all frames again, and **↶** goes back to the view before.
+The value axis fits the frames on screen. Drag the corner handle to make the
+plot taller; the height is remembered. **CSV** saves the values shown, **↓**
+the plot as a PNG. Frames XDS could not read are ticked along the bottom.
+
+**Statistics…** opens what `CORRECT.LP` and `IDXREF.LP` report: the totals
+(completeness, I/σ, CC½, R-meas, ISa, the anomalous correlation and SigAno,
+Wilson B), the same per resolution shell, the lattices that fit the indexed
+spots, the files read and missing, and XDS's own warnings. **Show shell limits
+as rings** puts the shells' limits on the image as resolution rings, so you can
+see where 3.5 Å falls; **Copy table** copies the shell table as tab-separated
+text for a spreadsheet.
+
+**Opening another file.** The run stays, and is checked against the new file:
+its detector size, pixel size and wavelength, and whether XDS's template
+(`collect_01_00001_??????.h5`) names it, its master file or one of its data
+files. Since every collection of a session can share all of those, ALBIS also
+looks at the pixels: on the run's own data, XDS's strong reflections sit on
+bright spots; on another collection's, they sit on background. If everything
+fits, nothing changes, and the run is remembered for that file too. If not, the line at the top says why and the run's geometry and
+reflections are set aside, since a run from another collection is easy to keep
+by mistake; **Use anyway** brings them back for that file. A file that had a
+run of its own gets that run back when it is opened again. A run of 3600 frames
+beside the first 100 of them only notes the difference.
+
+---
+
 ## Get data back out
 
 | You want | Use |
@@ -868,7 +975,9 @@ from its first frame sooner; when stepping, it waits at its last.
 
 In the **Data** tab, **Detector Geometry** shows the numbers ALBIS calculates
 with: detector distance (mm), pixel size X and Y (µm), photon energy (eV), beam
-centre (px), and a DIALS `.expt` **geometry file** if one is in use. They drive
+centre (px), and a **geometry file** if one is in use: a DIALS `.expt`, or an
+XDS `GXPARM.XDS`, `XPARM.XDS`, `XDS_ASCII.HKL` or `XDS.INP` (the
+[XDS Results](#xds-results) section sets one from a run). They drive
 the resolution rings, the cursor's **d** readout, the d column of the peak
 table, and the geometry a series sum records. ALBIS reads them from the image
 metadata: the file header, the HDF5 master file, or the live stream. The

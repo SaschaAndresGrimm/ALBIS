@@ -32,6 +32,8 @@ const BASELINE = {
   "modules/roi_interaction_controller.js": 9,
   "modules/overview_viewport_controller.js": 6,
   "modules/minmax_finder_painter.js": 5,
+  // The XDS reflections' colours on the image: data, like the other markers'.
+  "modules/xds_reflection_painter.js": 6,
   "modules/overlay_tone_utils.js": 7,
   "modules/magnifier_controller.js": 4,
   "modules/pixel_mask_edit_controller.js": 3,

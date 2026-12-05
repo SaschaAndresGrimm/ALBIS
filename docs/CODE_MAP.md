@@ -200,6 +200,8 @@ Related docs: [Developer Guide](DEVELOPER_GUIDE.md) · [Architecture](ARCHITECTU
   - The limits of Peaks to find (1 to 2000, 1000 to start with) the bounded pool of strongest candidates the spot finder picks from, the local-background sums for the signal-to-noise test (direct windows, summed-area tables only for a busy frame) and the selection rules of the peak list (pure).
 - `frontend/modules/minmax_finder_utils.js`, `frontend/modules/minmax_finder_controller.js`, `frontend/modules/minmax_finder_painter.js`:
   - Analysis → Min/Max Finder: the N highest or lowest pixels of the frame in one pass, with how many share the extreme value (pure, no spot tests), the section with its Max/Min/Both list, selection and CSV export, and the square markers drawn on the peak overlay.
+- `frontend/modules/xds_run_utils.js`, `frontend/modules/xds_plot_utils.js`, `frontend/modules/xds_controller.js`, `frontend/modules/xds_facts.js`, `frontend/modules/xds_reflection_painter.js`, `frontend/modules/xds_frame_plot.js`, `frontend/modules/xds_plot_export.js`, `frontend/modules/xds_stats_dialog.js`:
+  - Analysis → XDS Results: each reflection's share of the frames on screen, whether a run fits the open data (detector, wavelength, template) and the per-image series, and the plot's layout and value range (pure); the section, its run kept across files, the XDS geometry as its own source, Find hkl and pinning; the run's facts; the diamonds and their labels on the image; the zoomable per-image plot and its CSV and PNG; the Statistics dialog.
 - `frontend/modules/detector_tilt_utils.js`:
   - A detector on a 2θ arm built from the flat geometry fields plus the arm's angle and direction (pure).
 - `frontend/modules/detector_tilt_controls.js`:
@@ -258,6 +260,8 @@ Related docs: [Developer Guide](DEVELOPER_GUIDE.md) · [Architecture](ARCHITECTU
   - Single-image decoding, SIMPLON monitor/mask, remote stream ingest/latest/meta, JUNGFRAUJOCH preview controls.
 - `backend/routes/known_detectors.py` + `backend/services/known_detectors.py`:
   - The shared known-detectors list (`/api/known-detectors`): one JSON file per server (`ui.known_detectors_file`, default `~/.config/albis/known_detectors.json`), changed one request at a time under a lock with atomic writes, merging the lists earlier versions kept in the browser.
+- `backend/routes/xds.py` + `backend/services/xds_run.py`, `backend/services/xds_files.py`, `backend/services/xds_logs.py`:
+  - XDS processing results (`/api/xds/*`): a run's summary, its reflections per frame and Find hkl; the readers of XPARM.XDS, XDS.INP, XDS_ASCII.HKL and the .LP logs, and XDS's pixel convention. `/api/image/geometry` uses them for an XDS geometry file.
 - `backend/routes/detector_control.py`:
   - Beta Detector tab endpoints (`/api/detector/*`): describe, status, config writes, commands, files and series fetch; 404 unless `ui.detector_control` is on.
 - `backend/routes/pixel_mask.py` + `backend/services/pixel_mask.py`:
