@@ -91,6 +91,17 @@ describe("the XDS Statistics dialog", () => {
     expect(page("indexing").textContent).toContain("24120 of 27189 spots indexed (89 %).");
   });
 
+  it("opens each tab at its top, not where the last one was scrolled to", () => {
+    // Overall opened halfway down after the long Indexing table was scrolled.
+    const { dialog, page } = setup();
+    dialog.open(SUMMARY);
+    const area = page("overall").parentElement;
+    document.querySelector('[data-xds-tab-button="indexing"]').click();
+    area.scrollTop = 300;
+    document.querySelector('[data-xds-tab-button="overall"]').click();
+    expect(area.scrollTop).toBe(0);
+  });
+
   it("switches tabs and shows only the chosen page", () => {
     const { dialog, page } = setup();
     dialog.open(SUMMARY);

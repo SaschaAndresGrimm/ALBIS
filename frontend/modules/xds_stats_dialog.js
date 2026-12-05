@@ -223,6 +223,10 @@ export function createXdsStatsDialog({ elements, callbacks }) {
       page.classList.toggle("is-active", active);
       page.hidden = !active;
     });
+    // The pages share one scrolling area, which keeps the dialog's height;
+    // a tab opens at its top, not where the last one was left.
+    const area = pages()[0]?.parentElement;
+    if (area) area.scrollTop = 0;
   }
 
   function render() {
