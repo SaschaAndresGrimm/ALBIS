@@ -720,6 +720,9 @@ class XdsDataResponse(_StrictModel):
     data_range: list[int] | None = None
     oscillation_range: float | None = None
     friedels_law: str | None = None
+    # XDS's REFLECTING_RANGE_E.S.D. and BEAM_DIVERGENCE_E.S.D. (degrees).
+    reflecting_range_deg: float | None = None
+    beam_divergence_deg: float | None = None
 
 
 class XdsCrystalResponse(_StrictModel):
@@ -827,3 +830,7 @@ class XdsReflectionsResponse(_StrictModel):
     d: list[float | None]
     peak: list[float | None] | None = None
     corr: list[float | None] | None = None
+    # How wide each reflection is along the rotation: one standard deviation,
+    # in frames (XDS's reflecting range over the Lorentz factor). Null without
+    # a REFLECTING_RANGE_E.S.D. in the header.
+    width: list[float | None] | None = None

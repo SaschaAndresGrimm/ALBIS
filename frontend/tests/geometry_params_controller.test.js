@@ -284,6 +284,37 @@ describe("geometry_params_controller", () => {
     expect(callbacks.reloadGeometry).toHaveBeenCalledTimes(2);
   });
 
+  it("takes an XDS run's geometry as its own source, without switching the override on", async () => {
+    // Ticking Use XDS geometry used to go through setGeometryFile, which
+    // switched Override manually on and marked values nobody typed as manual.
+    const { controller, callbacks, elements } = await setup();
+    controller.setRunGeometryFile("/runs/xds/GXPARM.XDS");
+    expect(controller.getActiveGeometryFile()).toBe("/runs/xds/GXPARM.XDS");
+    expect(controller.geometryFileOrigin()).toBe("xds");
+    expect(controller.overrideInEffect()).toBe(false);
+    expect(elements.overrideToggle.checked).toBe(false);
+    expect(callbacks.reloadGeometry).toHaveBeenCalledTimes(1);
+    const tag = elements.inlineSummaries[0].querySelector("[data-geometry-inline-manual]");
+    expect(tag.textContent).toBe("XDS");
+    expect(tag.classList.contains("is-hidden")).toBe(false);
+
+    controller.setRunGeometryFile("/runs/xds/GXPARM.XDS");
+    expect(callbacks.reloadGeometry).toHaveBeenCalledTimes(1);
+    controller.setRunGeometryFile("");
+    expect(controller.getActiveGeometryFile()).toBe("");
+    expect(callbacks.reloadGeometry).toHaveBeenCalledTimes(2);
+  });
+
+  it("lets the user's own geometry file win over the XDS run's", async () => {
+    const { controller } = await setup();
+    controller.setRunGeometryFile("/runs/xds/GXPARM.XDS");
+    controller.setGeometryFile("/data/refined.expt");
+    expect(controller.getActiveGeometryFile()).toBe("/data/refined.expt");
+    expect(controller.geometryFileOrigin()).toBe("override");
+    controller.setOverrideEnabled(false);
+    expect(controller.getActiveGeometryFile()).toBe("/runs/xds/GXPARM.XDS");
+  });
+
   it("resets to the metadata, dropping the geometry file too", async () => {
     const { controller, analysisState, callbacks } = await setup();
     controller.setSource(HEADER, "image");

@@ -3,29 +3,36 @@
  * from.
  *
  * Load the folder XDS wrote to and the section shows the crystal and how the
- * data set went, and offers four things:
+ * data set went, and offers:
  *
- * - Use XDS geometry: the refined detector geometry (GXPARM.XDS, ...) as the
- *   geometry file, so the resolution rings and the d readout are right even
- *   when the data's own beam centre and distance are not -- which is how this
- *   came about: a beamline whose files all said (1077, 1107) and 110 mm, off
- *   the detector, where XDS refined (483, 165) and 39.8 mm.
+ * - XDS geometry for the rings and d: the refined detector geometry
+ *   (GXPARM.XDS, ...), on by default when the run is refined and fits the
+ *   data, so the resolution rings and the d readout are right even when the
+ *   data's own beam centre and distance are not -- which is how this came
+ *   about: a beamline whose files all said (1077, 1107) and 110 mm, off the
+ *   detector, where XDS refined (483, 165) and 39.8 mm. It is its own source
+ *   of geometry (geometry_params_controller.js `setRunGeometryFile`), not the
+ *   manual override: ticking it used to switch the override on and mark
+ *   values nobody typed as manual.
  * - Reflections on the image: the switch in the section's title draws the
- *   reflections of XDS_ASCII.HKL on the frame they were recorded on
- *   (xds_reflection_painter.js), with hkl, I/σ and d in the cursor readout,
- *   and Find hkl to go to each observation of one.
- * - Per image: one value of INTEGRATE.LP (scale, mosaicity, ...) plotted
- *   against the frame; a click goes there (xds_frame_plot.js).
+ *   reflections of XDS_ASCII.HKL (xds_reflection_painter.js). In Auto, each
+ *   one that has part of its intensity on the frames in view, by its width
+ *   along the rotation (XDS's reflecting range), so a spot on the image has a
+ *   marker even when its reflection is centred a few frames away. Pointing at
+ *   one adds hkl, I/σ, d and its share of the frame to the cursor readout; a
+ *   click pins it, and Find hkl goes to each observation of one.
+ * - Per image: values of INTEGRATE.LP plotted against the frame, two at a
+ *   time, zoomable, and a click goes there (xds_frame_plot.js).
  * - Statistics…: CORRECT.LP and IDXREF.LP in a dialog (xds_stats_dialog.js).
+ * - Copy for XDS.INP: the geometry ALBIS is using, as XDS.INP lines, with or
+ *   without a run.
  *
- * And, with or without a run, Copy for XDS.INP: the geometry ALBIS is using,
- * as the lines XDS.INP wants, for the next run of XDS.
- *
- * The run is remembered per file or series, as the geometry file is scoped,
- * so stepping between collections brings each one's run back. Whether a run
- * belongs to the open data cannot be told from its template -- every
- * collection of a session can share one -- so the detector, the wavelength
- * and the frame count are compared and a difference is said, not refused.
+ * The run stays when another file is opened, and is checked against it:
+ * the detector, pixel, wavelength and the run's template. When they disagree
+ * the run is kept but its geometry and reflections are set aside, with the
+ * reason and Use anyway; picking a run by mistake is easy, since every
+ * collection of a session can share a template name. A file that had a run
+ * of its own gets that one back.
  */
 
 import { failureDetail, fetchJSON } from "./http.js";
@@ -37,28 +44,29 @@ import { setSectionBadgeState, setSummaryChip } from "./section_badges.js";
 import { getGeometryScopeKey } from "./geometry_override_utils.js";
 import { createXdsFramePlot } from "./xds_frame_plot.js";
 import { createXdsStatsDialog } from "./xds_stats_dialog.js";
+import { exportPlotCsv, exportPlotPng } from "./xds_plot_export.js";
+import { buildFacts } from "./xds_facts.js";
 import {
   XDS_SPREAD_DEFAULT,
-  cellText,
-  centreOnDetector,
+  alignmentCheck,
+  PER_IMAGE_SERIES,
   clampSpread,
   covers,
   failedFrames,
   fetchFrames,
   hklText,
-  isRunFile,
   nearestReflection,
   parseHklQuery,
   perImageOptions,
-  PER_IMAGE_SERIES,
+  reachFrames,
   reflectionsToShow,
   runFile,
   runFolder,
   runMismatches,
   seriesPoints,
-  shownFrames,
-  spaceGroupText,
+  templateMatchesFile,
   viewFrames,
+  withRecent,
   xdsInpLines,
 } from "./xds_run_utils.js";
 
@@ -80,22 +88,35 @@ function writeStorage(key, value) {
   try {
     globalThis.localStorage?.setItem(key, JSON.stringify(value));
   } catch {
-    // Private mode or a full store: the run is simply not remembered.
+    // Private mode or a full store: simply not remembered.
   }
 }
+
+const basename = (path) => String(path || "").split(/[\\/]/).filter(Boolean).pop() || "";
 
 export function createXdsController({ core, state, analysisState, elements, callbacks }) {
   const {
     xdsToggle,
     xdsStateEl,
     xdsSummaryEl,
+    xdsRunRow,
+    xdsRunName,
+    xdsChange,
+    xdsClear,
+    xdsSource,
     xdsPath,
     xdsBrowse,
-    xdsClear,
+    xdsRecent,
+    xdsRecentField,
     xdsRun,
     xdsFacts,
+    xdsStatsBtn,
     xdsUseGeometry,
     xdsGeometryHint,
+    xdsUseAnyway,
+    xdsCopyInp,
+    xdsReflections,
+    xdsSpreadAuto,
     xdsSpread,
     xdsFind,
     xdsFindNext,
@@ -103,10 +124,16 @@ export function createXdsController({ core, state, analysisState, elements, call
     xdsCountStrong,
     xdsCountMedium,
     xdsCountWeak,
+    xdsPlotCard,
     xdsSeries,
+    xdsSeries2,
     xdsPlot,
-    xdsCopyInp,
-    xdsStatsBtn,
+    xdsPlotTooltip,
+    xdsPlotBack,
+    xdsPlotCsv,
+    xdsPlotPng,
+    xdsPlotResize,
+    canvasWrap,
   } = elements;
   const {
     apiBase,
@@ -116,9 +143,8 @@ export function createXdsController({ core, state, analysisState, elements, call
     openFileBrowser,
     openModal,
     closeModal,
-    setGeometryFile,
-    clearGeometryFile,
-    getActiveGeometryFile = () => "",
+    setRunGeometryFile,
+    getGeometryFileOrigin = () => "",
     getSourceGeometry = () => ({}),
     getRingParams = () => null,
     getResolvedGeometry = () => null,
@@ -128,30 +154,51 @@ export function createXdsController({ core, state, analysisState, elements, call
   const prefs = readStorage(XDS_PREFS_STORAGE_KEY, {});
   const runs = readStorage(XDS_RUNS_STORAGE_KEY, {});
   let enabled = Boolean(prefs.enabled);
+  let spreadAuto = prefs.spreadAuto !== false;
   let spread = clampSpread(prefs.spread ?? XDS_SPREAD_DEFAULT);
   let seriesKey = typeof prefs.series === "string" ? prefs.series : "scale";
+  let series2Key = typeof prefs.series2 === "string" ? prefs.series2 : "";
+  let recent = withRecent(prefs.recent, "");
+  // The runs whose geometry choice differs from the default, by folder: a
+  // refined run's switched off ("folder"), a starting one's switched on
+  // ("+folder"). Anything else follows the default.
+  const geometryChoice = new Set(Array.isArray(prefs.geometryOff) ? prefs.geometryOff : []);
 
   let folder = "";
   let summary = null;
   let loading = false;
   let error = "";
+  let editing = false;
   let scope = null;
+  // A run checked against the open data and found to disagree is set aside
+  // until Use anyway, which holds for that run and that file.
+  let forced = "";
   let batch = null;
   let batchRequest = "";
   let found = { query: "", items: [], index: -1 };
+  let pinned = null;
+  let hovered = null;
   let loadToken = 0;
+  // Whether the run's strong reflections sit on the open data's spots, per
+  // file or series: the last frame that had enough of them to say.
+  const alignment = new Map();
 
   analysisState.xdsMarkers = [];
   analysisState.xdsFound = null;
 
-  const plot = xdsPlot
-    ? createXdsFramePlot({
-        canvas: xdsPlot,
-        theme,
-        onPickFrame: (frame) => core.framePlayback?.requestFrame(frame),
-        describe: () => t("xds.plot.aria", { series: t(seriesMeta()?.label || "xds.series.scale") }),
-      })
-    : null;
+  const plot =
+    xdsPlot && xdsPlotCard
+      ? createXdsFramePlot({
+          container: xdsPlotCard,
+          canvas: xdsPlot,
+          tooltip: xdsPlotTooltip,
+          backButton: xdsPlotBack,
+          resizeHandle: xdsPlotResize,
+          theme,
+          onPickFrame: (frame) => core.framePlayback?.requestFrame(frame),
+          describe: () => t("xds.plot.aria", { series: seriesLabel(seriesKey) }),
+        })
+      : null;
 
   const dialog = createXdsStatsDialog({
     elements: {
@@ -177,7 +224,15 @@ export function createXdsController({ core, state, analysisState, elements, call
   });
 
   function savePrefs() {
-    writeStorage(XDS_PREFS_STORAGE_KEY, { enabled, spread, series: seriesKey });
+    writeStorage(XDS_PREFS_STORAGE_KEY, {
+      enabled,
+      spreadAuto,
+      spread,
+      series: seriesKey,
+      series2: series2Key,
+      recent,
+      geometryOff: [...geometryChoice].slice(-MAX_REMEMBERED_RUNS),
+    });
   }
 
   function rememberRun(path) {
@@ -189,15 +244,59 @@ export function createXdsController({ core, state, analysisState, elements, call
     writeStorage(XDS_RUNS_STORAGE_KEY, runs);
   }
 
-  function seriesMeta() {
-    return PER_IMAGE_SERIES.find((series) => series.key === seriesKey) || null;
+  function seriesLabel(key) {
+    const meta = PER_IMAGE_SERIES.find((series) => series.key === key);
+    return meta ? t(meta.label) : "";
   }
 
   function scheduleOverlay() {
     core.overlayRender?.schedulePeakOverlay();
   }
 
-  // ---- the run --------------------------------------------------------------
+  // ---- the run and the open data ---------------------------------------------
+
+  /**
+   * How the run and the open data compare: `reasons` that say it may be
+   * another data set's (the detector, pixel, wavelength, template), `frames`
+   * when only the frame count differs -- a run of 3600 frames beside the
+   * first data file of 100 is the same data -- and whether the template
+   * names this file (`template`: true, false, or null without one).
+   */
+  function comparison() {
+    if (!summary || !state.hasFrame) return { reasons: [], frames: null, template: null };
+    const source = analysisState.geometrySource?.values || {};
+    const issues = runMismatches(summary, {
+      width: state.width,
+      height: state.height,
+      // The source's own values: with the run's geometry in use, the ones in
+      // effect are the run's, and would always agree.
+      pixelSizeUm: source.pixelSizeXUm ?? null,
+      energyEv: source.energyEv ?? getRingParams()?.energyEv ?? null,
+      frameCount: state.frameCount,
+    });
+    const reasons = issues
+      .filter((issue) => issue.key !== "frames")
+      .map((issue) => t(`xds.mismatch.${issue.key}`, { xds: issue.xds, data: issue.data }));
+    const template = templateMatchesFile(summary.data?.template, state.file);
+    if (template === false) {
+      reasons.push(t("xds.mismatch.template", { template: summary.data.template, file: basename(state.file) }));
+    }
+    if (alignment.get(alignmentKey())?.aligned === false) reasons.push(t("xds.mismatch.spots"));
+    return { reasons, frames: issues.find((issue) => issue.key === "frames") || null, template };
+  }
+
+  function alignmentKey() {
+    return `${folder}|${scope}`;
+  }
+
+  function forcedKey() {
+    return `${folder}|${scope}`;
+  }
+
+  /** Set aside: the run disagrees with the open data and Use anyway was not chosen. */
+  function suspended() {
+    return comparison().reasons.length > 0 && forced !== forcedKey();
+  }
 
   async function loadRun(path, { remember = true } = {}) {
     const nextFolder = runFolder(path);
@@ -207,115 +306,81 @@ export function createXdsController({ core, state, analysisState, elements, call
     loading = true;
     error = "";
     summary = null;
-    batch = null;
-    batchRequest = "";
-    found = { query: "", items: [], index: -1 };
-    analysisState.xdsMarkers = [];
-    analysisState.xdsFound = null;
+    editing = false;
+    resetReflections();
     if (xdsPath) xdsPath.value = folder;
     render();
     try {
       const data = await fetchJSON(`${apiBase}/xds/run?path=${encodeURIComponent(folder)}`);
       if (token !== loadToken) return;
       summary = data;
+      recent = withRecent(recent, folder);
+      savePrefs();
       if (remember) rememberRun(folder);
     } catch (err) {
       if (token !== loadToken) return;
       console.error(err);
       error = failureDetail(err) || t("xds.state.failed");
+      editing = true;
     } finally {
       if (token === loadToken) {
         loading = false;
+        plot?.resetView();
         renderSeriesOptions();
+        applyGeometry();
         render();
         updateReflections();
       }
     }
   }
 
-  function clearRun({ forget = true } = {}) {
+  function resetReflections() {
+    batch = null;
+    batchRequest = "";
+    found = { query: "", items: [], index: -1 };
+    pinned = null;
+    hovered = null;
+    analysisState.xdsMarkers = [];
+    analysisState.xdsFound = null;
+  }
+
+  function clearRun() {
     loadToken += 1;
-    if (usingRunGeometry()) clearGeometryFile?.();
-    if (forget) rememberRun("");
+    rememberRun("");
     folder = "";
     summary = null;
     loading = false;
     error = "";
-    batch = null;
-    batchRequest = "";
-    found = { query: "", items: [], index: -1 };
-    analysisState.xdsMarkers = [];
-    analysisState.xdsFound = null;
+    editing = false;
+    forced = "";
+    resetReflections();
     if (xdsPath) xdsPath.value = "";
+    applyGeometry();
     scheduleOverlay();
+    renderSeriesOptions();
     render();
   }
 
-  /** A new file or series: bring back its run, or put the last one away. */
+  /** A new file or series: its own run if it had one, else the run stays and is checked again. */
   function followScope() {
     const next = getGeometryScopeKey(state, state.file) || "";
     if (next === scope) return;
     scope = next;
+    found = { query: "", items: [], index: -1 };
+    pinned = null;
+    analysisState.xdsFound = null;
     const remembered = typeof runs[scope] === "string" ? runs[scope] : "";
     if (remembered && remembered !== folder) {
       void loadRun(remembered, { remember: false });
-    } else if (!remembered && folder) {
-      clearRun({ forget: false });
-    }
-  }
-
-  // ---- reflections ----------------------------------------------------------
-
-  function view() {
-    return viewFrames({ frameIndex: state.frameIndex, frameSum: state.frameSum, frameCount: state.frameCount });
-  }
-
-  async function fetchBatch(frames) {
-    const key = `${folder}|${frames.first}|${frames.last}`;
-    if (batchRequest === key) return;
-    batchRequest = key;
-    try {
-      const data = await fetchJSON(
-        `${apiBase}/xds/reflections?path=${encodeURIComponent(folder)}&first=${frames.first}&last=${frames.last}`,
-      );
-      if (batchRequest !== key) return;
-      batch = data;
-      updateReflections();
-    } catch (err) {
-      if (batchRequest !== key) return;
-      console.error(err);
-      batchRequest = "";
-      error = failureDetail(err) || t("xds.state.failed");
-      render();
-    }
-  }
-
-  function updateReflections() {
-    if (!enabled || !summary?.reflections || !state.hasFrame) {
-      analysisState.xdsMarkers = [];
-      scheduleOverlay();
-      renderReflections();
       return;
     }
-    const current = view();
-    const shown = shownFrames(current, spread);
-    if (!covers(batch, shown)) {
-      void fetchBatch(fetchFrames(shown));
-    }
-    analysisState.xdsMarkers = covers(batch, shown) ? reflectionsToShow(batch, current, spread) : [];
-    scheduleOverlay();
-    renderReflections();
+    applyGeometry();
   }
 
-  /** Called whenever the frame or the file changes (with the Peak Finder's schedule). */
-  function onFrameChange() {
-    followScope();
-    if (summary) {
-      renderFacts();
-      renderGeometry();
-    }
-    plot?.setCurrent(view().first);
-    updateReflections();
+  /** Once the new file's metadata is in: a kept run that fits it becomes its run too. */
+  function adoptIfFitting() {
+    if (!summary || !state.hasFrame || !scope || runs[scope] === folder) return;
+    if (!comparison().reasons.length) rememberRun(folder);
   }
 
   // ---- geometry -------------------------------------------------------------
@@ -324,14 +389,26 @@ export function createXdsController({ core, state, analysisState, elements, call
     return summary?.geometry?.file && folder ? runFile(folder, summary.geometry.file) : "";
   }
 
-  function usingRunGeometry() {
-    return Boolean(folder) && isRunFile(getActiveGeometryFile(), folder);
+  /** Whether the run's geometry is wanted: by default when XDS refined it. */
+  function geometryWanted() {
+    if (!summary?.geometry) return false;
+    if (summary.geometry.kind === "refined") return !geometryChoice.has(folder);
+    return geometryChoice.has(`+${folder}`);
+  }
+
+  function applyGeometry() {
+    const use = Boolean(runGeometryFile()) && geometryWanted() && !suspended();
+    setRunGeometryFile?.(use ? runGeometryFile() : "");
   }
 
   function setUseGeometry(use) {
-    const file = runGeometryFile();
-    if (use && file) setGeometryFile?.(file);
-    else if (!use && usingRunGeometry()) clearGeometryFile?.();
+    geometryChoice.delete(folder);
+    geometryChoice.delete(`+${folder}`);
+    const refined = summary?.geometry?.kind === "refined";
+    if (!use && refined) geometryChoice.add(folder);
+    if (use && !refined) geometryChoice.add(`+${folder}`);
+    savePrefs();
+    applyGeometry();
     render();
   }
 
@@ -360,7 +437,83 @@ export function createXdsController({ core, state, analysisState, elements, call
     setStatus?.(t(copied ? "xds.copy_inp.done" : "xds.copy.failed"), copied ? {} : { tone: "warning" });
   }
 
-  // ---- find hkl -------------------------------------------------------------
+  // ---- reflections ----------------------------------------------------------
+
+  function view() {
+    return viewFrames({ frameIndex: state.frameIndex, frameSum: state.frameSum, frameCount: state.frameCount });
+  }
+
+  /** null for Auto, else the frames either side; Auto needs the widths a file may lack. */
+  function spreadInUse() {
+    if (!spreadAuto) return spread;
+    return batch && !batch.width ? spread : null;
+  }
+
+  async function fetchBatch(frames) {
+    const key = `${folder}|${frames.first}|${frames.last}`;
+    if (batchRequest === key) return;
+    batchRequest = key;
+    try {
+      const data = await fetchJSON(
+        `${apiBase}/xds/reflections?path=${encodeURIComponent(folder)}&first=${frames.first}&last=${frames.last}`,
+      );
+      if (batchRequest !== key) return;
+      batch = data;
+      updateReflections();
+    } catch (err) {
+      if (batchRequest !== key) return;
+      console.error(err);
+      batchRequest = "";
+      error = failureDetail(err) || t("xds.state.failed");
+      render();
+    }
+  }
+
+  /**
+   * The reflections on screen, and the check that they sit on the frame's
+   * spots. The reflections are fetched for the check even while the overlay
+   * is off or the run is set aside: the check is what can set it aside.
+   */
+  function updateReflections() {
+    if (!summary?.reflections || !state.hasFrame) {
+      analysisState.xdsMarkers = [];
+      scheduleOverlay();
+      renderReflections();
+      return;
+    }
+    const current = view();
+    const reach = reachFrames(current, spreadInUse());
+    if (!covers(batch, reach)) void fetchBatch(fetchFrames(reach));
+    const items = batch ? reflectionsToShow(batch, current, spreadInUse()) : [];
+    checkAlignment(items);
+    analysisState.xdsMarkers = enabled && !suspended() ? items : [];
+    scheduleOverlay();
+    renderReflections();
+  }
+
+  function checkAlignment(items) {
+    const result = alignmentCheck(state.dataRaw, state.width, state.height, items);
+    if (!result) return;
+    const key = alignmentKey();
+    const before = alignment.get(key)?.aligned;
+    alignment.set(key, result);
+    if (before !== result.aligned) {
+      applyGeometry();
+      render();
+    }
+  }
+
+  /** Called whenever the frame or the file changes (with the Peak Finder's schedule). */
+  function onFrameChange() {
+    followScope();
+    adoptIfFitting();
+    applyGeometry();
+    plot?.setShown(view());
+    updateReflections();
+    render();
+  }
+
+  // ---- find, hover and pin --------------------------------------------------
 
   function goTo(item) {
     analysisState.xdsFound = item;
@@ -376,7 +529,7 @@ export function createXdsController({ core, state, analysisState, elements, call
     const hkl = parseHklQuery(query);
     if (!hkl) {
       found = { query: "", items: [], index: -1 };
-      analysisState.xdsFound = null;
+      analysisState.xdsFound = pinned;
       writeHint(xdsReflectionHint, query ? t("xds.find.invalid") : "");
       scheduleOverlay();
       return;
@@ -406,6 +559,7 @@ export function createXdsController({ core, state, analysisState, elements, call
     // The open data can hold fewer frames than XDS read: say so, and stay.
     const beyond = Math.floor(item.z) >= state.frameCount;
     if (!beyond) goTo(item);
+    pinned = null;
     writeHint(
       xdsReflectionHint,
       t(beyond ? "xds.find.beyond" : "xds.find.result", {
@@ -417,22 +571,51 @@ export function createXdsController({ core, state, analysisState, elements, call
     );
   }
 
-  // ---- cursor ---------------------------------------------------------------
+  function percent(share) {
+    return Number.isFinite(share) ? Math.round(share * 100) : null;
+  }
 
-  /** hkl, I/σ and d of the reflection under the cursor, for the cursor readout. */
+  /** hkl, I/σ, d and its share of this frame, for the cursor readout. */
   function cursorNote(index) {
     const markers = analysisState.xdsMarkers;
+    hovered = null;
     if (!enabled || !markers?.length || !state.width) return "";
     const ix = index % state.width;
     const iy = Math.floor(index / state.width);
-    const radius = Math.max(1.5, 8 / (state.zoom || 1));
+    const radius = Math.max(2, 8 / (state.zoom || 1));
     const item = nearestReflection(markers, ix, iy, radius);
     if (!item) return "";
-    return t("xds.cursor_note", {
+    hovered = item;
+    const share = percent(item.share);
+    // No d: the readout gives the pixel's own already.
+    const note = t("xds.cursor_note", {
       hkl: hklText(item),
       i_sigma: Number.isFinite(item.iSigma) ? item.iSigma.toFixed(1) : "–",
-      d: Number.isFinite(item.d) ? item.d.toFixed(2) : "–",
     });
+    return share === null ? note : note + t("xds.cursor_share", { share });
+  }
+
+  function pinnedText(item) {
+    const share = percent(item.share);
+    const text = t("xds.pinned", {
+      hkl: hklText(item),
+      intensity: Number.isFinite(item.intensity) ? formatNumber(Math.round(item.intensity)) : "–",
+      sigma: Number.isFinite(item.sigma) ? formatNumber(Math.round(item.sigma)) : "–",
+      i_sigma: Number.isFinite(item.iSigma) ? item.iSigma.toFixed(1) : "–",
+      d: Number.isFinite(item.d) ? item.d.toFixed(2) : "–",
+      frame: Math.floor(item.z) + 1,
+    });
+    return share === null ? text : text + t("xds.pinned_share", { share });
+  }
+
+  /** A click on a reflection pins it: marked, and described under the legend. */
+  function pin(item) {
+    pinned = item;
+    found = { query: "", items: [], index: -1 };
+    analysisState.xdsFound = item;
+    writeHint(xdsReflectionHint, item ? pinnedText(item) : "");
+    scheduleOverlay();
+    if (!item) renderReflections();
   }
 
   // ---- rendering ------------------------------------------------------------
@@ -443,74 +626,29 @@ export function createXdsController({ core, state, analysisState, elements, call
     element.classList.toggle("is-hidden", !text);
   }
 
-  function fact(label, value, note = "") {
-    const dt = document.createElement("dt");
-    dt.textContent = label;
-    const dd = document.createElement("dd");
-    dd.textContent = value;
-    if (note) {
-      const span = document.createElement("span");
-      span.className = "xds-fact-note";
-      span.textContent = note;
-      dd.append(" ", span);
-    }
-    return [dt, dd];
-  }
-
   function renderFacts() {
     if (!xdsFacts) return;
-    xdsFacts.replaceChildren();
-    if (!summary) return;
-    const crystal = summary.crystal || {};
-    const geometry = summary.geometry;
-    const shells = summary.statistics?.shells || [];
-    const high = shells.length ? shells[shells.length - 1].d_min : null;
-    const items = [];
-    if (crystal.space_group) items.push(fact(t("xds.fact.space_group"), spaceGroupText(crystal.space_group)));
-    if (crystal.cell) items.push(fact(t("xds.fact.cell"), cellText(crystal.cell)));
-    if (Number.isFinite(high)) items.push(fact(t("xds.fact.resolution"), `${high.toFixed(2)} Å`));
-    if (Number.isFinite(crystal.isa)) items.push(fact(t("xds.fact.isa"), crystal.isa.toFixed(1)));
-    if (geometry) {
-      const source = getSourceGeometry() || {};
-      const onDetector = centreOnDetector(source.centerX, source.centerY, geometry.nx, geometry.ny);
-      const fileCentre = Number.isFinite(source.centerX) && Number.isFinite(source.centerY)
-        ? t(onDetector ? "xds.fact.file_value" : "xds.fact.file_value_off", {
-            value: `${Math.round(source.centerX * 10) / 10}, ${Math.round(source.centerY * 10) / 10}`,
-          })
-        : "";
-      if (Number.isFinite(geometry.center_x_px)) {
-        items.push(
-          fact(
-            t("xds.fact.beam_centre"),
-            `${geometry.center_x_px.toFixed(1)}, ${geometry.center_y_px.toFixed(1)} px`,
-            fileCentre,
-          ),
-        );
-      }
-      const fileDistance = Number.isFinite(source.distanceMm)
-        ? t("xds.fact.file_value", { value: `${Math.round(source.distanceMm * 100) / 100} mm` })
-        : "";
-      items.push(fact(t("xds.fact.distance"), `${geometry.distance_mm.toFixed(2)} mm`, fileDistance));
-    }
-    if (summary.reflections) {
-      items.push(fact(t("xds.fact.reflections"), formatNumber(summary.reflections.count)));
-    }
-    items.forEach(([dt, dd]) => xdsFacts.append(dt, dd));
+    xdsFacts.replaceChildren(...(summary ? buildFacts(summary, getSourceGeometry() || {}) : []));
   }
 
   function renderGeometry() {
     const file = runGeometryFile();
+    const aside = suspended();
     if (xdsUseGeometry) {
-      xdsUseGeometry.checked = usingRunGeometry();
+      xdsUseGeometry.checked = Boolean(file) && geometryWanted();
       // A checkbox is plainly disabled; the hint under it says why.
       xdsUseGeometry.disabled = !file;
       xdsUseGeometry.closest("label")?.classList.toggle("is-disabled", !file);
     }
     let hint = "";
-    if (!file) hint = t("xds.geometry.none");
+    if (!summary) hint = t("xds.geometry.no_run");
+    else if (!file) hint = t("xds.geometry.none");
+    else if (aside && geometryWanted()) hint = t("xds.geometry.set_aside");
+    else if (geometryWanted() && getGeometryFileOrigin() === "override") hint = t("xds.geometry.override_wins");
     else if (summary.geometry.kind === "starting") hint = t("xds.geometry.starting", { file: summary.geometry.file });
     else hint = t("xds.geometry.refined", { file: summary.geometry.file });
     writeHint(xdsGeometryHint, hint);
+    if (xdsUseAnyway) xdsUseAnyway.hidden = !aside;
   }
 
   function renderReflections() {
@@ -520,70 +658,96 @@ export function createXdsController({ core, state, analysisState, elements, call
     if (xdsCountStrong) xdsCountStrong.textContent = String(count("strong"));
     if (xdsCountMedium) xdsCountMedium.textContent = String(count("medium"));
     if (xdsCountWeak) xdsCountWeak.textContent = String(count("weak"));
-    if (!found.items.length) {
+    if (xdsSpreadAuto) xdsSpreadAuto.checked = spreadAuto;
+    if (xdsSpread) {
+      xdsSpread.disabled = spreadAuto;
+      if (document.activeElement !== xdsSpread) xdsSpread.value = String(spread);
+    }
+    if (!found.items.length && !pinned) {
       let hint = "";
       if (summary && !summary.reflections) hint = t("xds.reflections.none_in_run");
+      else if (spreadAuto && batch && !batch.width) hint = t("xds.reflections.no_widths", { spread });
       else if (batch?.truncated) hint = t("xds.reflections.truncated", { shown: batch.h.length, total: batch.total });
       writeHint(xdsReflectionHint, hint);
     }
     renderChrome();
   }
 
+  function fillSelect(select, options, value, { none = false } = {}) {
+    if (!select) return;
+    const entries = options.map((series) => {
+      const option = document.createElement("option");
+      option.value = series.key;
+      option.textContent = t(series.label);
+      return option;
+    });
+    if (none) {
+      const option = document.createElement("option");
+      option.value = "";
+      option.textContent = t("xds.per_image.second_none");
+      entries.unshift(option);
+    }
+    select.replaceChildren(...entries);
+    select.value = value;
+    select.disabled = !options.length;
+  }
+
   function renderSeriesOptions() {
-    if (!xdsSeries) return;
     const options = perImageOptions(summary);
-    xdsSeries.replaceChildren(
-      ...options.map((series) => {
-        const option = document.createElement("option");
-        option.value = series.key;
-        option.textContent = t(series.label);
-        return option;
-      }),
-    );
     if (options.length && !options.some((series) => series.key === seriesKey)) seriesKey = options[0].key;
-    xdsSeries.value = seriesKey;
-    xdsSeries.disabled = !options.length;
+    if (series2Key && (series2Key === seriesKey || !options.some((series) => series.key === series2Key))) series2Key = "";
+    fillSelect(xdsSeries, options, seriesKey);
+    fillSelect(
+      xdsSeries2,
+      options.filter((series) => series.key !== seriesKey),
+      series2Key,
+      { none: true },
+    );
     renderPlot();
+  }
+
+  function seriesData(key) {
+    const meta = PER_IMAGE_SERIES.find((series) => series.key === key);
+    return { key, label: seriesLabel(key), step: Boolean(meta?.step), points: summary ? seriesPoints(summary, key) : [] };
   }
 
   function renderPlot() {
     if (!plot) return;
-    const meta = seriesMeta();
     plot.setData({
-      points: summary ? seriesPoints(summary, seriesKey) : [],
-      step: Boolean(meta?.step),
+      first: seriesData(seriesKey),
+      second: series2Key ? seriesData(series2Key) : null,
       failed: summary ? failedFrames(summary) : [],
       frameCount: state.frameCount,
     });
-    plot.setCurrent(view().first);
+    plot.setShown(view());
   }
 
-  /**
-   * What differs between the run and the open data: `reasons` that say it
-   * may be another data set's, and `frames` when only the frame count does --
-   * a run of 3600 frames beside the first data file of 100 is the same data.
-   */
-  function mismatches() {
-    const issues = runMismatches(summary, {
-      width: state.width,
-      height: state.height,
-      // The source's own pixel size: with the run's geometry in use, the one
-      // in effect is the run's, and would always agree.
-      pixelSizeUm: analysisState.geometrySource?.values?.pixelSizeXUm ?? null,
-      energyEv: getRingParams()?.energyEv ?? null,
-      frameCount: state.frameCount,
-    });
-    const reasons = issues
-      .filter((issue) => issue.key !== "frames")
-      .map((issue) => t(`xds.mismatch.${issue.key}`, { xds: issue.xds, data: issue.data }))
-      .join(" ");
-    return { reasons, frames: issues.find((issue) => issue.key === "frames") || null };
+  function renderRecent() {
+    if (!xdsRecent || !xdsRecentField) return;
+    const entries = recent.filter((entry) => entry !== folder);
+    xdsRecentField.hidden = !entries.length;
+    const placeholder = document.createElement("option");
+    placeholder.value = "";
+    placeholder.textContent = t("xds.recent");
+    xdsRecent.replaceChildren(
+      placeholder,
+      ...entries.map((entry) => {
+        const option = document.createElement("option");
+        option.value = entry;
+        option.textContent = basename(entry);
+        option.title = entry;
+        return option;
+      }),
+    );
+    xdsRecent.value = "";
   }
 
   /** The badge, the summary chip, the switch and what can be pressed. */
   function renderChrome() {
     if (xdsToggle) xdsToggle.checked = enabled;
-    const onView = (analysisState.xdsMarkers || []).filter((item) => item.away === 0).length;
+    const markers = analysisState.xdsMarkers || [];
+    const onView = markers.filter((item) => item.away === 0).length;
+    const nearby = markers.length - onView;
     if (loading) {
       setSectionBadgeState(xdsStateEl, "loading", t("xds.state.loading"));
       setSummaryChip(xdsSummaryEl, t("xds.summary.loading"));
@@ -594,31 +758,49 @@ export function createXdsController({ core, state, analysisState, elements, call
       setSectionBadgeState(xdsStateEl, "empty", t("xds.state.load_hint"));
       setSummaryChip(xdsSummaryEl, t("summary.off"), "off");
     } else {
-      const { reasons, frames } = state.hasFrame ? mismatches() : { reasons: "", frames: null };
-      if (reasons) setSectionBadgeState(xdsStateEl, "warning", t("xds.state.mismatch", { reasons }));
-      else if (frames) {
+      const { reasons, frames, template } = comparison();
+      const name = summary.folder;
+      const aside = reasons.length && forced !== forcedKey();
+      if (aside) {
+        setSectionBadgeState(xdsStateEl, "warning", t("xds.state.set_aside", { reasons: reasons.join(" ") }));
+      } else if (reasons.length) {
+        setSectionBadgeState(xdsStateEl, "warning", t("xds.state.mismatch", { reasons: reasons.join(" ") }));
+      } else if (frames) {
         setSectionBadgeState(
           xdsStateEl,
           "active",
-          t("xds.state.loaded_partial", { folder: summary.folder, xds: frames.xds, data: frames.data }),
+          t("xds.state.loaded_partial", { folder: name, xds: frames.xds, data: frames.data }),
         );
-      } else setSectionBadgeState(xdsStateEl, "active", t("xds.state.loaded", { folder: summary.folder }));
-      if (!enabled) setSummaryChip(xdsSummaryEl, t("xds.summary.loaded"));
+      } else if (template) {
+        setSectionBadgeState(xdsStateEl, "active", t("xds.state.matched", { folder: name }));
+      } else {
+        setSectionBadgeState(xdsStateEl, "active", t("xds.state.loaded", { folder: name }));
+      }
+      if (aside) setSummaryChip(xdsSummaryEl, t("xds.summary.set_aside"), "warning");
+      else if (!enabled) setSummaryChip(xdsSummaryEl, t("xds.summary.loaded"));
       else if (!state.hasFrame) setSummaryChip(xdsSummaryEl, t("summary.waiting_frame"));
+      else if (nearby) setSummaryChip(xdsSummaryEl, t("xds.summary.count_nearby", { count: onView, nearby }), "active");
       else setSummaryChip(xdsSummaryEl, t("xds.summary.count", { count: onView }), "active");
     }
-    setControlAvailability(xdsStatsBtn, summary ? "" : t("xds.state.load_hint"));
     setControlAvailability(xdsCopyInp, state.hasFrame ? "" : t("summary.waiting_frame"));
-    const noReflections = summary && !summary.reflections ? t("xds.reflections.none_in_run") : "";
-    setControlAvailability(xdsFindNext, summary ? noReflections : t("xds.state.load_hint"));
+    setControlAvailability(xdsFindNext, summary?.reflections ? "" : t("xds.reflections.none_in_run"));
     if (xdsFind) xdsFind.disabled = !summary?.reflections;
-    if (xdsClear) xdsClear.disabled = !folder;
   }
 
   function render() {
-    if (xdsRun) xdsRun.hidden = !summary;
+    const hasRun = Boolean(summary);
+    if (xdsRunRow) xdsRunRow.hidden = !hasRun || editing;
+    if (xdsRunName) {
+      xdsRunName.textContent = hasRun ? summary.folder : "";
+      xdsRunName.title = folder;
+    }
+    if (xdsSource) xdsSource.hidden = hasRun && !editing;
+    if (xdsRun) xdsRun.hidden = !hasRun;
+    if (xdsReflections) xdsReflections.hidden = !summary?.reflections;
+    if (xdsPlotCard) xdsPlotCard.hidden = !perImageOptions(summary).length;
     renderFacts();
-    if (summary) renderGeometry();
+    renderGeometry();
+    renderRecent();
     renderReflections();
     if (dialog.isOpen() && summary) dialog.render();
   }
@@ -629,13 +811,26 @@ export function createXdsController({ core, state, analysisState, elements, call
     updateReflections();
   }
 
+  // ---- exports --------------------------------------------------------------
+
+  function plotExport() {
+    return {
+      state,
+      summary,
+      first: seriesData(seriesKey),
+      second: series2Key ? seriesData(series2Key) : null,
+      canvas: xdsPlot,
+      theme,
+      setStatus,
+    };
+  }
+
   // ---- listeners ------------------------------------------------------------
 
   xdsToggle?.addEventListener("change", () => setEnabled(xdsToggle.checked));
   xdsPath?.addEventListener("change", () => {
     const value = String(xdsPath.value || "").trim();
-    if (!value) clearRun();
-    else void loadRun(value);
+    if (value) void loadRun(value);
   });
   xdsBrowse?.addEventListener("click", async () => {
     if (isBackendLocal()) {
@@ -650,17 +845,32 @@ export function createXdsController({ core, state, analysisState, elements, call
     }
     openFileBrowser?.("xds", xdsPath);
   });
+  xdsRecent?.addEventListener("change", () => {
+    if (xdsRecent.value) void loadRun(xdsRecent.value);
+  });
+  xdsChange?.addEventListener("click", () => {
+    editing = true;
+    render();
+    xdsPath?.focus();
+  });
   xdsClear?.addEventListener("click", () => clearRun());
   xdsUseGeometry?.addEventListener("change", () => setUseGeometry(xdsUseGeometry.checked));
-  if (xdsSpread) {
-    xdsSpread.value = String(spread);
-    xdsSpread.addEventListener("change", () => {
-      spread = clampSpread(xdsSpread.value);
-      xdsSpread.value = String(spread);
-      savePrefs();
-      updateReflections();
-    });
-  }
+  xdsUseAnyway?.addEventListener("click", () => {
+    forced = forcedKey();
+    applyGeometry();
+    updateReflections();
+    render();
+  });
+  xdsSpreadAuto?.addEventListener("change", () => {
+    spreadAuto = xdsSpreadAuto.checked;
+    savePrefs();
+    updateReflections();
+  });
+  xdsSpread?.addEventListener("change", () => {
+    spread = clampSpread(xdsSpread.value);
+    savePrefs();
+    updateReflections();
+  });
   xdsFind?.addEventListener("keydown", (event) => {
     if (event.key !== "Enter") return;
     event.preventDefault();
@@ -669,7 +879,7 @@ export function createXdsController({ core, state, analysisState, elements, call
   xdsFind?.addEventListener("input", () => {
     if (String(xdsFind.value || "").trim()) return;
     found = { query: "", items: [], index: -1 };
-    analysisState.xdsFound = null;
+    analysisState.xdsFound = pinned;
     scheduleOverlay();
     renderReflections();
   });
@@ -677,10 +887,33 @@ export function createXdsController({ core, state, analysisState, elements, call
   xdsSeries?.addEventListener("change", () => {
     seriesKey = xdsSeries.value;
     savePrefs();
+    renderSeriesOptions();
+  });
+  xdsSeries2?.addEventListener("change", () => {
+    series2Key = xdsSeries2.value;
+    savePrefs();
     renderPlot();
   });
   xdsCopyInp?.addEventListener("click", () => void copyInpLines());
+  xdsPlotCsv?.addEventListener("click", () => summary && exportPlotCsv(plotExport()));
+  xdsPlotPng?.addEventListener("click", () => summary && exportPlotPng(plotExport()));
   xdsStatsBtn?.addEventListener("click", () => summary && dialog.open(summary));
+
+  // A click on the image that does not move pins the reflection under the
+  // cursor (cursorNote found it), or lets a pinned one go.
+  let press = null;
+  canvasWrap?.addEventListener("pointerdown", (event) => {
+    press = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
+  });
+  canvasWrap?.addEventListener("pointerup", (event) => {
+    if (!press || !enabled) return;
+    const still = Math.hypot(event.clientX - press.x, event.clientY - press.y) < 4;
+    press = null;
+    if (!still) return;
+    if (hovered) pin(hovered);
+    else if (pinned) pin(null);
+  });
+
   onLanguageChange(() => {
     renderSeriesOptions();
     render();
@@ -698,5 +931,6 @@ export function createXdsController({ core, state, analysisState, elements, call
     isEnabled: () => enabled,
     getSummary: () => summary,
     getFolder: () => folder,
+    isSetAside: suspended,
   };
 }

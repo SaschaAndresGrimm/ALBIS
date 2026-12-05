@@ -369,3 +369,42 @@ def template_name(template: str) -> str:
     """The file part of NAME_TEMPLATE_OF_DATA_FRAMES, without the folder XDS ran in."""
     words = str(template or "").split()
     return re.split(r"[/\\]", words[0])[-1] if words else ""
+
+
+# A reflection whose diffracted beam lies almost along the rotation axis takes
+# forever to pass the Ewald sphere: its width in frames would run off to
+# infinity. Below this |zeta| it is drawn as wide as at the limit, and no
+# reflection is drawn wider than MAX_WIDTH_FRAMES either side.
+MIN_ZETA = 0.05
+MAX_WIDTH_FRAMES = 30.0
+
+
+def rocking_widths(
+    geometry: dict[str, Any], xd: np.ndarray, yd: np.ndarray, reflecting_range_deg: float
+) -> np.ndarray | None:
+    """Each reflection's rocking width, one standard deviation, in frames.
+
+    XDS's REFLECTING_RANGE_E.S.D. (sigma_M) is the width across the Ewald
+    sphere; along the rotation it is sigma_M / |zeta|, with zeta = m2 . e1, the
+    Lorentz factor's (Kabsch 1988; e1 = S x S0 / |S x S0|, m2 the rotation
+    axis). Divided by the oscillation range, that is frames. `xd` and `yd` are
+    XDS's pixel positions. None when the file does not give what it needs.
+    """
+    oscillation = geometry.get("oscillation_range")
+    axis = geometry.get("rotation_axis")
+    if not (oscillation and oscillation > 0 and axis and reflecting_range_deg > 0):
+        return None
+    fast, slow, normal = _detector_frame(geometry)
+    points = (
+        np.outer(xd - geometry["orgx"], fast) * float(geometry["qx"])
+        + np.outer(yd - geometry["orgy"], slow) * float(geometry["qy"])
+        + float(geometry["distance_mm"]) * normal
+    )
+    scattered = points / np.linalg.norm(points, axis=1)[:, None]
+    incident = _unit(geometry["beam"])
+    e1 = np.cross(scattered, incident)
+    norms = np.linalg.norm(e1, axis=1)
+    with np.errstate(divide="ignore", invalid="ignore"):
+        zeta = np.abs(e1 @ _unit(axis)) / norms
+    zeta = np.where(np.isfinite(zeta), np.maximum(zeta, MIN_ZETA), MIN_ZETA)
+    return np.minimum(reflecting_range_deg / (zeta * oscillation), MAX_WIDTH_FRAMES)

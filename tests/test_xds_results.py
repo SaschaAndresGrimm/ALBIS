@@ -81,6 +81,8 @@ def _xds_ascii() -> str:
 !NAME_TEMPLATE_OF_DATA_FRAMES=/lustre/beamline/user/run/collect_01_00001_??????.h5
 !DATA_RANGE=       1    3600
 !OSCILLATION_RANGE=  0.100000
+!ROTATION_AXIS=  1.000000  0.000000  0.000000
+!REFLECTING_RANGE_E.S.D.=     0.300
 !SPACE_GROUP_NUMBER=  195
 !UNIT_CELL_CONSTANTS=    {CELL}    {CELL}   {CELL}  90.000  90.000  90.000
 !X-RAY_WAVELENGTH=  {WAVELENGTH}
@@ -271,6 +273,24 @@ def test_a_window_with_more_than_the_limit_says_so(tmp_path: Path, monkeypatch) 
     assert found["truncated"] is True
     assert found["total"] == len(HKLS)
     assert len(found["h"]) == 2
+
+
+def test_a_reflection_is_as_wide_as_xds_says_over_its_lorentz_factor() -> None:
+    """Across the axis a reflection passes the sphere at the reflecting range;
+    along it, ever more slowly, up to the limit."""
+    geometry = xds_files.parse_xparm(GXPARM)
+    across = np.array([ORGX, ORGX + 300.0]), np.array([ORGY + 300.0, ORGY])
+    widths = xds_files.rocking_widths(geometry, across[0], across[1], 0.3)
+    # Displaced along y the beam turns about x, the rotation axis: zeta = 1.
+    assert widths[0] == pytest.approx(0.3 / 0.1, rel=1e-6)
+    # Displaced along x, the axis itself: zeta = 0, held at the limit.
+    assert widths[1] == pytest.approx(xds_files.MAX_WIDTH_FRAMES)
+
+
+def test_reflections_carry_their_width_in_frames(tmp_path: Path) -> None:
+    folder = _write_run(tmp_path / "run")
+    found = xds_run.reflections_between(folder, 0, 100)
+    assert all(width and width >= 3.0 - 1e-6 for width in found["width"])
 
 
 def test_a_merged_file_is_refused_with_a_reason() -> None:

@@ -7,6 +7,14 @@ import {
   failedFrames,
   fetchFrames,
   framesAway,
+  alignmentCheck,
+  hklLabel,
+  normalCdf,
+  peakShare,
+  reachFrames,
+  shareOnView,
+  templateMatchesFile,
+  withRecent,
   iSigmaBand,
   isRunFile,
   nearestReflection,
@@ -49,7 +57,7 @@ describe("which reflections a frame shows", () => {
     expect(framesAway(7.2, view)).toBe(2);
   });
 
-  it("shows the view's own reflections, and its neighbours within the spread", () => {
+  it("with a number, shows the view's own reflections and its neighbours within the spread", () => {
     const view = { first: 5, last: 5 };
     expect(reflectionsToShow(batch, view, 0).map((item) => item.h)).toEqual([2, 3]);
     const spread = reflectionsToShow(batch, view, 1);
@@ -198,5 +206,96 @@ describe("names and paths", () => {
     expect(isRunFile("runs/xds/GXPARM.XDS", "runs/xds")).toBe(true);
     expect(isRunFile("other/GXPARM.XDS", "runs/xds")).toBe(false);
     expect(isRunFile("", "runs/xds")).toBe(false);
+  });
+});
+
+describe("how much of a reflection a frame holds", () => {
+  it("integrates the rocking curve over the frames in view", () => {
+    expect(normalCdf(0)).toBeCloseTo(0.5, 6);
+    expect(normalCdf(1.96)).toBeCloseTo(0.975, 3);
+    // Centred on the frame, 3 frames wide: a little over a tenth of it.
+    expect(shareOnView(10.5, 3, { first: 10, last: 10 })).toBeCloseTo(peakShare(3), 6);
+    expect(peakShare(3)).toBeCloseTo(0.1324, 3);
+    // Three frames away it still leaves a visible part on this one.
+    expect(shareOnView(13.5, 3, { first: 10, last: 10 })).toBeGreaterThan(0.05);
+    expect(shareOnView(10.5, null, { first: 10, last: 10 })).toBeNull();
+  });
+
+  it("in Auto, shows a reflection by its share, however far its centre is", () => {
+    const batch = {
+      h: [1, 2, 3],
+      k: [0, 0, 0],
+      l: [0, 0, 0],
+      x: [1, 2, 3],
+      y: [1, 2, 3],
+      z: [10.5, 14.5, 30.5],
+      width: [3, 3, 3],
+      i_sigma: [20, 20, 20],
+    };
+    const items = reflectionsToShow(batch, { first: 10, last: 10 }, null);
+    expect(items.map((item) => item.h)).toEqual([1, 2]);
+    expect(items[0].relative).toBeCloseTo(1, 6);
+    expect(items[1].relative).toBeLessThan(0.5);
+    expect(items[1].away).toBe(4);
+  });
+
+  it("reaches far enough past the view for the widest reflections in Auto", () => {
+    const reach = reachFrames({ first: 100, last: 100 }, null);
+    expect(reach.first).toBeLessThan(100 - 60);
+    expect(reachFrames({ first: 100, last: 100 }, 2)).toEqual({ first: 98, last: 102 });
+  });
+});
+
+describe("labels, templates and recent runs", () => {
+  it("writes hkl with a true minus and room between the indices", () => {
+    expect(hklLabel({ h: 12, k: 4, l: -26 })).toBe("12\u20024\u2002\u221226");
+  });
+
+  it("matches the collection XDS read: the template, or the EIGER master and data files", () => {
+    expect(templateMatchesFile("collect_01_00001_??????.h5", "data/collect_01_00001_master.h5")).toBe(true);
+    expect(templateMatchesFile("collect_01_00001_??????.h5", "collect_01_00001_data_000012.h5")).toBe(true);
+    expect(templateMatchesFile("collect_01_00001_??????.h5", "collect_01_00002_master.h5")).toBe(false);
+    expect(templateMatchesFile("img_?????.cbf", "C:\\run\\img_00012.cbf")).toBe(true);
+    expect(templateMatchesFile("img_?????.cbf", "img_0012.cbf")).toBe(false);
+    expect(templateMatchesFile("", "anything.h5")).toBeNull();
+  });
+
+  it("keeps the recent runs newest first, without repeats", () => {
+    expect(withRecent(["a", "b", "c"], "b")).toEqual(["b", "a", "c"]);
+    expect(withRecent(["a", "b", "c", "d", "e"], "f")).toEqual(["f", "a", "b", "c", "d"]);
+  });
+});
+
+describe("whether the run's reflections sit on the frame's spots", () => {
+  const width = 100;
+  const height = 100;
+  const strong = Array.from({ length: 8 }, (_, index) => ({ x: 20 + index * 8, y: 50, away: 0, band: "strong" }));
+
+  function frame(spots) {
+    const data = new Uint32Array(width * height).fill(1);
+    spots.forEach(({ x, y }) => {
+      data[y * width + x] = 40;
+    });
+    return data;
+  }
+
+  it("says yes on the run's own data, where its strong reflections are spots", () => {
+    const result = alignmentCheck(frame(strong), width, height, strong);
+    expect(result.aligned).toBe(true);
+    expect(result.ratio).toBeGreaterThan(10);
+  });
+
+  it("says no on another collection's data, as three runs with one template name needed", () => {
+    const elsewhere = strong.map(({ x }) => ({ x, y: 20 }));
+    expect(alignmentCheck(frame(elsewhere), width, height, strong).aligned).toBe(false);
+  });
+
+  it("says nothing with too few strong reflections, and ignores gap pixels", () => {
+    expect(alignmentCheck(frame(strong), width, height, strong.slice(0, 3))).toBeNull();
+    const gaps = frame([]);
+    strong.forEach(({ x, y }) => {
+      gaps[y * width + x] = 0xffffffff;
+    });
+    expect(alignmentCheck(gaps, width, height, strong).aligned).toBe(false);
   });
 });

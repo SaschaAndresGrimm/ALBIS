@@ -136,10 +136,35 @@ export function createGeometryParamsController({
     );
   }
 
-  /** The geometry file to request, or "" -- only while the override is on. */
-  function getActiveGeometryFile() {
+  // A geometry file from somewhere other than the override: the XDS run's
+  // refined geometry (xds_controller.js). Not the user's typing, so it neither
+  // switches the override on nor is kept with it; the XDS section owns it.
+  let runGeometryFile = "";
+
+  /** Where the active geometry file comes from: "override", "xds" or "". */
+  function geometryFileOrigin() {
     const current = override();
-    return current.enabled ? current.geometryFile : "";
+    if (current.enabled && current.geometryFile) return "override";
+    return runGeometryFile ? "xds" : "";
+  }
+
+  /**
+   * The geometry file to request, or "": the override's while it is on and
+   * names one -- the user's own choice wins -- else the XDS run's.
+   */
+  function getActiveGeometryFile() {
+    const origin = geometryFileOrigin();
+    if (origin === "override") return override().geometryFile;
+    return origin === "xds" ? runGeometryFile : "";
+  }
+
+  function setRunGeometryFile(path) {
+    const next = String(path || "").trim();
+    if (next === runGeometryFile) return;
+    const before = getActiveGeometryFile();
+    runGeometryFile = next;
+    render();
+    if (getActiveGeometryFile() !== before) reloadGeometry?.();
   }
 
   function persist() {
@@ -398,9 +423,12 @@ export function createGeometryParamsController({
       return;
     }
     const source = formatGeometrySource(analysisState.ringGeometrySource) || t("common.ready");
-    const statusKey = analysisState.geometryOverrideActive
-      ? "rings.geometry.status_manual"
-      : "rings.geometry.status_auto";
+    const fromRun = analysisState.geometryOverrideActive && analysisState.geometryFileOrigin === "xds";
+    const statusKey = fromRun
+      ? "rings.geometry.status_xds"
+      : analysisState.geometryOverrideActive
+        ? "rings.geometry.status_manual"
+        : "rings.geometry.status_auto";
     geometryStatusEl.textContent = t(statusKey, { source });
     if (analysisState.ringGeometrySource) {
       geometryStatusEl.title = analysisState.ringGeometrySource;
@@ -475,12 +503,18 @@ export function createGeometryParamsController({
   function renderInlineSummaries() {
     const text = inlineText();
     const manual = overrideInEffect();
+    // The XDS run's geometry is not the user's typing, but it is not the
+    // file's either: the tag says whose it is.
+    const fromRun = !manual && geometryFileOrigin() === "xds";
     inlineSummaries.filter(Boolean).forEach((root) => {
       const valuesEl = root.querySelector("[data-geometry-inline-values]");
       const manualEl = root.querySelector("[data-geometry-inline-manual]");
       if (valuesEl) valuesEl.textContent = text;
-      if (manualEl) manualEl.classList.toggle("is-hidden", !manual);
-      root.classList.toggle("is-overridden", manual);
+      if (manualEl) {
+        manualEl.textContent = t(fromRun ? "geometry.inline.xds" : "geometry.inline.manual");
+        manualEl.classList.toggle("is-hidden", !manual && !fromRun);
+      }
+      root.classList.toggle("is-overridden", manual || fromRun);
     });
   }
 
@@ -610,6 +644,9 @@ export function createGeometryParamsController({
     setGeometryFile,
     clearGeometryFile,
     getActiveGeometryFile,
+    geometryFileOrigin,
+    setRunGeometryFile,
+    getRunGeometryFile: () => runGeometryFile,
     overrideInEffect,
     getResolved: () => resolved,
   };

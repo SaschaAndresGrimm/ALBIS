@@ -263,6 +263,7 @@ export function createOverlayRenderController({
       width,
       height,
       colors: xdsColorsFor(tone),
+      labelColors: overlayColorsFor(tone),
     });
     paintPeakMarkers(peakCtx, {
       peaks,

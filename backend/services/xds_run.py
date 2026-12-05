@@ -280,6 +280,8 @@ def read_run_summary(path: Path) -> dict[str, Any]:
             "data_range": data_range,
             "oscillation_range": _first_present(ascii_keywords, "OSCILLATION_RANGE"),
             "friedels_law": settings.get("friedels_law"),
+            "reflecting_range_deg": _first_present(ascii_keywords, "REFLECTING_RANGE_E.S.D."),
+            "beam_divergence_deg": _first_present(ascii_keywords, "BEAM_DIVERGENCE_E.S.D."),
         },
         "crystal": crystal,
         "statistics": (
@@ -326,6 +328,7 @@ def reflection_table(path: Path) -> dict[str, Any]:
         "peak": columns.get("PEAK"),
         "corr": columns.get("CORR"),
         "d": xds_files.d_spacings(h, k, ell, cell) if cell else None,
+        "width": _widths(keywords, columns),
     }
     order = np.argsort(table["z"], kind="stable")
     for name, values in list(table.items()):
@@ -336,6 +339,18 @@ def reflection_table(path: Path) -> dict[str, Any]:
         while len(_cache) > _CACHE_SIZE:
             _cache.popitem(last=False)
     return table
+
+
+def _widths(keywords: dict[str, list[list[str]]], columns: dict[str, np.ndarray]):
+    """Each reflection's rocking width in frames, from the header; None without one."""
+    sigma = xds_files.float_value(keywords, "REFLECTING_RANGE_E.S.D.")
+    if not sigma:
+        return None
+    try:
+        geometry = xds_files.geometry_from_keywords(keywords, "refined")
+    except XdsFormatError:
+        return None
+    return xds_files.rocking_widths(geometry, columns["XD"], columns["YD"], sigma)
 
 
 def _rounded(values: np.ndarray | None, digits: int) -> list[float] | None:
@@ -370,6 +385,7 @@ def _answer(
         "d": _rounded(take("d"), 4),
         "peak": _rounded(take("peak"), 1),
         "corr": _rounded(take("corr"), 1),
+        "width": _rounded(take("width"), 2),
     }
 
 

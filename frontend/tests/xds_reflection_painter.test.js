@@ -1,12 +1,21 @@
 import { describe, expect, it } from "vitest";
 
-import { XDS_LABEL_ZOOM, XDS_MARKER_COLORS, paintXdsReflections } from "../modules/xds_reflection_painter.js";
+import {
+  SPOT_HALF_PX,
+  XDS_LABEL_ZOOM,
+  XDS_MARKER_COLORS,
+  markerHalf,
+  paintXdsReflections,
+} from "../modules/xds_reflection_painter.js";
+
+const LABEL_COLORS = { labelBox: "box", labelHalo: "halo", labelText: "text" };
 
 /** A context that records what was drawn, in order. */
 function recorder() {
   const calls = [];
   const ctx = {
     globalAlpha: 1,
+    font: "",
     save() {},
     restore() {},
     setLineDash() {},
@@ -19,6 +28,12 @@ function recorder() {
     stroke() {
       calls.push({ op: "stroke", style: this.strokeStyle, alpha: this.globalAlpha });
     },
+    fillRect(x, y, w, h) {
+      calls.push({ op: "box", x, y, w, h, style: this.fillStyle });
+    },
+    measureText(text) {
+      return { width: text.length * 6 };
+    },
     strokeText() {},
     fillText(text) {
       calls.push({ op: "text", text });
@@ -27,8 +42,9 @@ function recorder() {
   return { ctx, calls };
 }
 
-const item = (overrides) => ({ h: 1, k: 2, l: 3, x: 10, y: 20, away: 0, band: "strong", ...overrides });
+const item = (overrides) => ({ h: 1, k: 2, l: 3, x: 10, y: 20, away: 0, relative: 1, band: "strong", ...overrides });
 const view = (zoom) => ({ scaleX: zoom, scaleY: zoom, offsetX: 0, offsetY: 0 });
+const texts = (calls) => calls.filter((call) => call.op === "text").map((call) => call.text);
 
 describe("paintXdsReflections", () => {
   it("centres the diamond on the reflection's pixel, as the other markers are", () => {
@@ -39,10 +55,17 @@ describe("paintXdsReflections", () => {
     expect(calls[0].y).toBeLessThan(41);
   });
 
-  it("colours by I/σ and draws a neighbouring frame's fainter, under the frame's own", () => {
+  it("encloses the spot when zoomed in, instead of drawing through its pixels", () => {
+    // At 13x the diamond was 1.6 pixels either side and its outline crossed
+    // the spot's brightest pixels; it reaches SPOT_HALF_PX now.
+    expect(markerHalf(item(), 13)).toBeCloseTo(13 * SPOT_HALF_PX);
+    expect(markerHalf(item(), 0.5)).toBeGreaterThanOrEqual(6);
+  });
+
+  it("colours by I/σ and draws a reflection the frame holds less of fainter, first", () => {
     const { ctx, calls } = recorder();
     paintXdsReflections(ctx, {
-      items: [item({ band: "strong" }), item({ x: 50, band: "weak", away: 2 })],
+      items: [item({ band: "strong" }), item({ x: 50, band: "weak", away: 2, relative: 0.2 })],
       view: view(1),
       width: 500,
       height: 500,
@@ -52,16 +75,37 @@ describe("paintXdsReflections", () => {
     expect(inks[0].alpha).toBeLessThan(inks[1].alpha);
   });
 
-  it("writes the hkl only when zoomed in", () => {
+  it("labels the frame's own reflections in the ring labels' box, with a true minus, when zoomed in", () => {
     const far = recorder();
-    paintXdsReflections(far.ctx, { items: [item()], view: view(1), width: 500, height: 500 });
-    expect(far.calls.some((call) => call.op === "text")).toBe(false);
+    paintXdsReflections(far.ctx, { items: [item()], view: view(1), width: 500, height: 500, labelColors: LABEL_COLORS });
+    expect(texts(far.calls)).toEqual([]);
     const near = recorder();
-    paintXdsReflections(near.ctx, { items: [item()], view: view(XDS_LABEL_ZOOM), width: 5000, height: 5000 });
-    expect(near.calls.filter((call) => call.op === "text").map((call) => call.text)).toEqual(["1 2 3"]);
+    paintXdsReflections(near.ctx, {
+      items: [item({ h: 12, k: 4, l: -26 }), item({ x: 30, away: 1, relative: 0.5 })],
+      view: view(XDS_LABEL_ZOOM),
+      width: 5000,
+      height: 5000,
+      labelColors: LABEL_COLORS,
+    });
+    expect(texts(near.calls)).toEqual(["12 4 −26"]);
+    expect(near.calls.some((call) => call.op === "box" && call.style === "box")).toBe(true);
   });
 
-  it("marks the reflection Find hkl went to", () => {
+  it("leaves out a label with no room, the strong reflection's placed first", () => {
+    const { ctx, calls } = recorder();
+    paintXdsReflections(ctx, {
+      items: [item({ band: "weak", h: 7 }), item({ band: "weak", h: 8 }), item({ band: "weak", h: 9 }), item({ band: "strong", h: 1 })],
+      view: view(XDS_LABEL_ZOOM),
+      width: 5000,
+      height: 5000,
+      labelColors: LABEL_COLORS,
+    });
+    // Three places beside one diamond; four labels want them.
+    expect(texts(calls)).toHaveLength(3);
+    expect(texts(calls)[0].startsWith("1")).toBe(true);
+  });
+
+  it("marks the reflection Find hkl went to, or a click pinned", () => {
     const { ctx, calls } = recorder();
     paintXdsReflections(ctx, { items: [item()], found: { h: 1, k: 2, l: 3 }, view: view(1), width: 500, height: 500 });
     expect(calls.some((call) => call.op === "stroke" && call.style === XDS_MARKER_COLORS.found)).toBe(true);

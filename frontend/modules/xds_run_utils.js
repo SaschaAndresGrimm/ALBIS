@@ -68,13 +68,63 @@ export function framesAway(z, view) {
   return 0;
 }
 
+// ---- how much of a reflection a frame holds ----------------------------------
+
 /**
- * The reflections of a fetched batch that the view shows, as objects, with
- * `away` (frames outside the view) and `band` (strong, medium, weak).
+ * Below this share of its intensity on the frames in view, a reflection is
+ * not drawn in Auto: about where its tails meet the background.
  */
-export function reflectionsToShow(batch, view, spread) {
+export const XDS_MIN_SHARE = 0.01;
+
+/** How far Auto reaches past the view at most, in frames: the backend's width limit. */
+export const XDS_AUTO_REACH = 30 * 2.6;
+
+/** The standard normal distribution (Abramowitz and Stegun 7.1.26, to 1.5e-7). */
+export function normalCdf(value) {
+  const x = Math.abs(value) / Math.SQRT2;
+  const t = 1 / (1 + 0.3275911 * x);
+  const poly = t * (0.254829592 + t * (-0.284496736 + t * (1.421413741 + t * (-1.453152027 + t * 1.061405429))));
+  const erf = 1 - poly * Math.exp(-x * x);
+  return value >= 0 ? 0.5 * (1 + erf) : 0.5 * (1 - erf);
+}
+
+/**
+ * The share of a reflection's intensity recorded on the frames in view: its
+ * rocking curve, a Gaussian centred on z with `width` frames for one standard
+ * deviation (XDS's reflecting range over the Lorentz factor), between the
+ * view's first frame and the end of its last.
+ */
+export function shareOnView(z, width, view) {
+  if (!Number.isFinite(z) || !(width > 0)) return null;
+  return normalCdf((view.last + 1 - z) / width) - normalCdf((view.first - z) / width);
+}
+
+/** The most a view of this many frames can hold of a reflection this wide: centred on it. */
+export function peakShare(width, frames = 1) {
+  if (!(width > 0)) return 1;
+  return 2 * normalCdf(frames / (2 * width)) - 1;
+}
+
+/**
+ * The reflections of a fetched batch that the view shows, as objects.
+ *
+ * Auto (`spread` null) shows every reflection with at least XDS_MIN_SHARE of
+ * its intensity on the frames in view, from its width along the rotation; a
+ * reflection centred three frames away can be half as bright as one centred
+ * here, and leaving it out left spots on the image with no marker. A number
+ * shows the reflections centred within that many frames instead (the files
+ * without a reflecting range have no widths, and use 1).
+ *
+ * Each item has `away` (frames from the view to its centre, 0 inside it),
+ * `share` (of its intensity on the view, or null), `relative` (0 to 1: how
+ * close to its best this view shows it, which the painter turns into
+ * opacity) and `band` (strong, medium, weak by I/σ).
+ */
+export function reflectionsToShow(batch, view, spread = null) {
   if (!batch || !Array.isArray(batch.x)) return [];
-  const pad = clampSpread(spread);
+  const auto = spread === null || spread === undefined;
+  const pad = auto ? XDS_SPREAD_DEFAULT : clampSpread(spread);
+  const frames = view.last - view.first + 1;
   const items = [];
   for (let index = 0; index < batch.x.length; index += 1) {
     const x = batch.x[index];
@@ -82,7 +132,16 @@ export function reflectionsToShow(batch, view, spread) {
     const z = batch.z[index];
     if (!Number.isFinite(x) || !Number.isFinite(y)) continue;
     const away = framesAway(z, view);
-    if (away > pad) continue;
+    const width = batch.width?.[index];
+    const share = shareOnView(z, width, view);
+    let relative;
+    if (auto && share !== null) {
+      if (share < XDS_MIN_SHARE) continue;
+      relative = Math.min(1, share / peakShare(width, frames));
+    } else {
+      if (away > pad) continue;
+      relative = 1 / (1 + away);
+    }
     const iSigma = batch.i_sigma?.[index];
     items.push({
       h: batch.h[index],
@@ -97,11 +156,23 @@ export function reflectionsToShow(batch, view, spread) {
       d: batch.d?.[index] ?? null,
       peak: batch.peak?.[index] ?? null,
       corr: batch.corr?.[index] ?? null,
+      width: Number.isFinite(width) ? width : null,
       away,
+      share,
+      relative,
       band: iSigmaBand(iSigma),
     });
   }
   return items;
+}
+
+/** How far past the view to have reflections in hand: Auto reaches as far as the widest. */
+export function reachFrames(view, spread) {
+  if (spread === null || spread === undefined) {
+    const reach = Math.ceil(XDS_AUTO_REACH);
+    return { first: Math.max(0, view.first - reach), last: view.last + reach };
+  }
+  return shownFrames(view, spread);
 }
 
 /** The reflection nearest an image point, within `radius` image pixels; on-frame ones first. */
@@ -134,6 +205,45 @@ export function parseHklQuery(text) {
 
 export function hklText(item) {
   return `${item.h} ${item.k} ${item.l}`;
+}
+
+/**
+ * hkl as a label on the image: a true minus, and an en space between the
+ * indices, so "12 4 -26" no longer reads as "124-26" at a glance.
+ */
+export function hklLabel(item) {
+  const index = (value) => (value < 0 ? `\u2212${-value}` : String(value));
+  return [item.h, item.k, item.l].map(index).join("\u2002");
+}
+
+/**
+ * Whether a data file belongs to the run's NAME_TEMPLATE_OF_DATA_FRAMES:
+ * the template itself (`img_?????.cbf` for `img_00001.cbf`), or for an EIGER
+ * collection, the master file of the data files it names
+ * (`collect_01_00001_??????.h5` for `collect_01_00001_master.h5` and its
+ * `_data_000001.h5`). null when
+ * the run names no template.
+ */
+export function templateMatchesFile(template, file) {
+  const name = String(template || "").trim();
+  if (!name) return null;
+  const base = String(file || "").split(/[\\/]/).pop();
+  if (!base) return false;
+  const escaped = name.replace(/[.+^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*").replace(/\?/g, "\\d");
+  if (new RegExp(`^${escaped}$`, "i").test(base)) return true;
+  // XDS reads an EIGER collection through its data files' template; the
+  // master and the data files share what comes before the question marks.
+  const prefix = name.split("?")[0].toLowerCase();
+  const lower = base.toLowerCase();
+  if (!prefix || !lower.startsWith(prefix)) return false;
+  return /^(master|data_\d+)\.(h5|hdf5|nxs)$/.test(lower.slice(prefix.length));
+}
+
+/** The recent runs, most recent first, without repeats, at most `max`. */
+export function withRecent(list, folder, max = 5) {
+  const entry = String(folder || "").trim();
+  const rest = (Array.isArray(list) ? list : []).filter((item) => typeof item === "string" && item && item !== entry);
+  return (entry ? [entry, ...rest] : rest).slice(0, max);
 }
 
 // ---- the run and the open data --------------------------------------------------
@@ -434,4 +544,70 @@ export function runFile(folder, name) {
 export function isRunFile(path, folder) {
   const file = String(path || "").trim();
   return Boolean(file) && Boolean(folder) && runFolder(file) === runFolder(folder) && file !== runFolder(folder);
+}
+
+// ---- does the run fit the pixels? -------------------------------------------
+
+/** The fewest strong reflections on a frame that say anything about the fit. */
+export const XDS_ALIGN_MIN_COUNT = 6;
+/** How much of its best a reflection must show on the frame to be checked. */
+export const XDS_ALIGN_MIN_RELATIVE = 0.6;
+/** How much brighter the spots must be than beside them to count as lined up. */
+export const XDS_ALIGN_MIN_RATIO = 3;
+// Beside a spot: this many pixels away diagonally, where no spot of its own is.
+const ALIGN_OFFSET = 9;
+// Above this a pixel is a gap or a flagged one, not a count.
+const ALIGN_MAX_VALUE = 1e9;
+
+/**
+ * Whether XDS's strong reflections on this frame sit on its spots.
+ *
+ * Every collection of a session can share a template name, a detector and a
+ * wavelength -- three runs of one customer's did -- so the files cannot tell
+ * one collection's run from another's. The pixels can: on the run's own data
+ * the brightest pixel within one of a strong reflection was 14 to 32 times
+ * the one 9 pixels beside it (median over a frame), on the other runs' data
+ * exactly 1. Returns { ratio, count, aligned }, or null with too few strong
+ * reflections to say.
+ */
+export function alignmentCheck(data, width, height, items) {
+  if (!data || !(width > 0) || !(height > 0)) return null;
+  // The strong reflections the frame shows well: centred on it, or close
+  // enough that it holds most of what it can of them -- the first frame of a
+  // sweep has few centred on it.
+  const strong = (items || []).filter(
+    (item) => item.band === "strong" && (item.away === 0 || (item.relative ?? 0) >= XDS_ALIGN_MIN_RELATIVE),
+  );
+  if (strong.length < XDS_ALIGN_MIN_COUNT) return null;
+  const peak = (x, y) => {
+    const cx = Math.round(x);
+    const cy = Math.round(y);
+    let best = 0;
+    for (let yy = cy - 1; yy <= cy + 1; yy += 1) {
+      if (yy < 0 || yy >= height) continue;
+      for (let xx = cx - 1; xx <= cx + 1; xx += 1) {
+        if (xx < 0 || xx >= width) continue;
+        const value = data[yy * width + xx];
+        if (Number.isFinite(value) && value < ALIGN_MAX_VALUE && value > best) best = value;
+      }
+    }
+    return best;
+  };
+  const median = (values) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    return sorted[Math.floor(sorted.length / 2)];
+  };
+  const on = median(strong.map((item) => peak(item.x, item.y)));
+  const beside = median(
+    strong.flatMap((item) =>
+      [
+        [1, 1],
+        [-1, 1],
+        [1, -1],
+        [-1, -1],
+      ].map(([dx, dy]) => peak(item.x + dx * ALIGN_OFFSET, item.y + dy * ALIGN_OFFSET)),
+    ),
+  );
+  const ratio = on / Math.max(1, beside);
+  return { ratio, count: strong.length, aligned: ratio >= XDS_ALIGN_MIN_RATIO };
 }

@@ -1488,9 +1488,8 @@ core.xds = createXdsController({ core, state, analysisState, elements: appElemen
   apiBase: API, theme: PLOT_THEME, setStatus, isBackendLocal: () => backendIsLocal,
   openFileBrowser: (...args) => openFileBrowser(...args), getRingParams,
   openModal: (...args) => openModal(...args), closeModal: (...args) => closeModal(...args),
-  setGeometryFile: (path) => geometryParamsController?.setGeometryFile(path),
-  clearGeometryFile: () => geometryParamsController?.clearGeometryFile(),
-  getActiveGeometryFile: () => geometryParamsController?.getActiveGeometryFile() || "",
+  setRunGeometryFile: (path) => geometryParamsController?.setRunGeometryFile(path),
+  getGeometryFileOrigin: () => geometryParamsController?.geometryFileOrigin() || "",
   getResolvedGeometry: () => geometryParamsController?.getResolved() || null,
   getSourceGeometry: () => analysisState.geometrySource?.values || {},
   showRings: (values) => { ringListController.setRings(values); if (!analysisState.ringsEnabled) appElements.ringsToggle?.click(); },
@@ -2428,7 +2427,7 @@ async function loadImageGeometry(file, scopeKey = getGeometryScopeKey(state, fil
   try {
     const payload = await fetchJSON(`${API}/image/geometry?${params.toString()}`);
     if (analysisState.ringGeometryKey !== requestKey) return;
-    core.sourceMetadata?.applyImageGeometry(payload, requestKey, { overrideActive: Boolean(overridePath) });
+    core.sourceMetadata?.applyImageGeometry(payload, requestKey, { overrideActive: Boolean(overridePath), origin: geometryParamsController?.geometryFileOrigin() });
   } catch (err) {
     console.error(err);
     if (analysisState.ringGeometryKey !== requestKey) return;

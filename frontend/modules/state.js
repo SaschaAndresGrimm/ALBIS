@@ -59,6 +59,7 @@ export function createAnalysisState() {
     ringGeometrySource: "",
     ringGeometryKey: "",
     geometryOverrideActive: false,
+    geometryFileOrigin: "",
     rings: [1, 3.67, 11.01],
     ringCount: 3,
     // A reference material's id (calibrant_data.js) whose rings are drawn too, or "".

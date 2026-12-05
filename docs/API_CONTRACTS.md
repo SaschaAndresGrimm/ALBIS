@@ -347,7 +347,8 @@ other endpoint.
   there (`files`) and which are worth asking for when absent (`missing`); files that could
   not be read (`problems`); the geometry from the most refined file there is (GXPARM.XDS,
   XPARM.XDS, XDS_ASCII.HKL, then XDS.INP, with `kind` `refined` or `starting`); the data
-  set (`template` without the folder XDS ran in, `data_range`); `crystal` (space group,
+  set (`template` without the folder XDS ran in, `data_range`, and the header's
+  `reflecting_range_deg` and `beam_divergence_deg`); `crystal` (space group,
   cell, ISa, Wilson B); `statistics` per resolution shell and in total from CORRECT.LP;
   `indexing` from IDXREF.LP; `per_image` series from INTEGRATE.LP, COLSPOT.LP and INIT.LP;
   the number of `reflections` in XDS_ASCII.HKL; and XDS's own `warnings`. `404` when the
@@ -356,7 +357,9 @@ other endpoint.
   on ALBIS frames `first` to `last` (from 0, inclusive) as parallel lists: `h`, `k`, `l`,
   `x`, `y` (ALBIS pixels, the centre of the first pixel at 0), `z` (along the rotation:
   frame i covers [i, i+1)), `intensity`, `sigma`, `i_sigma`, `d` (Å, from the cell),
-  `peak`, `corr`. At most 20,000, those nearest the middle of the range first; `total`
+  `peak`, `corr`, and `width`: how far along the rotation the reflection reaches, one
+  standard deviation in frames (the header's `REFLECTING_RANGE_E.S.D.` over each
+  reflection's Lorentz factor, at most 30; null without that header line). At most 20,000, those nearest the middle of the range first; `total`
   counts them all and `truncated` says when the lists hold fewer. `400` when `last` comes
   before `first`, `404` without an XDS_ASCII.HKL, `422` for one that is merged or not
   readable.

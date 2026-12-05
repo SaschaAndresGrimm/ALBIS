@@ -20,6 +20,34 @@
   --xds-mark-bg: #141518;
 }
 
+/* Elements this section shows and hides with `hidden` keep their display:
+   none against the flex and grid rules below. */
+#xds-section [hidden] {
+  display: none !important;
+}
+
+.xds-run-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-tight);
+  margin-bottom: var(--space-tight);
+}
+
+.xds-run-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text);
+  font-size: var(--font-size-md);
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.xds-run-row .btn {
+  flex: 0 0 auto;
+}
+
 .xds-path-field {
   margin-bottom: var(--space-tight);
 }
@@ -32,6 +60,7 @@
 .xds-actions {
   display: flex;
   flex-wrap: wrap;
+  align-items: center;
   gap: var(--space-tight);
   margin-bottom: var(--space-tight);
 }
@@ -40,14 +69,32 @@
   flex: 0 0 auto;
 }
 
-.xds-run {
+.xds-recent-field {
+  flex: 1 1 140px;
+  margin: 0;
+}
+
+.xds-recent-field select {
+  width: 100%;
+}
+
+.xds-facts-block {
   display: flex;
   flex-direction: column;
+  gap: 6px;
+  margin-bottom: var(--space-tight);
+}
+
+.xds-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
   gap: var(--space-tight);
 }
 
-.xds-run[hidden] {
-  display: none;
+.xds-head-button {
+  padding: 2px 8px;
+  font-size: var(--font-size-sm);
 }
 
 /* Label and value pairs: the crystal and the geometry, and the dialog's Overall. */
@@ -91,16 +138,56 @@
   text-transform: uppercase;
 }
 
+.xds-group-head .xds-group-title {
+  margin-top: 0;
+}
+
+.xds-use-geometry {
+  margin-top: 4px;
+}
+
 .xds-use-geometry.is-disabled {
   opacity: 0.55;
 }
 
+#xds-geometry-hint {
+  margin-bottom: 4px;
+}
+
+.xds-reflections {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-tight);
+  margin-bottom: var(--space-tight);
+}
+
 .xds-reflection-controls {
-  margin-bottom: 0;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xds-inline-label {
+  color: var(--muted-strong);
+  font-size: var(--font-size-md);
+}
+
+.xds-reflection-controls .xds-inline-label:first-child {
+  margin-right: 4px;
+}
+
+.xds-spread-input {
+  width: 72px;
+}
+
+.xds-find-row {
+  display: flex;
+  align-items: end;
+  gap: var(--space-tight);
 }
 
 .xds-find-field {
-  flex: 1 1 96px;
+  flex: 1 1 auto;
   margin: 0;
 }
 
@@ -109,8 +196,8 @@
   min-width: 0;
 }
 
-.xds-reflection-controls .btn {
-  min-width: 0;
+.xds-find-row .btn {
+  flex: 0 0 auto;
 }
 
 .xds-legend {
@@ -156,25 +243,39 @@
   border-color: var(--xds-weak);
 }
 
+/* The per-image plot is an ROI plot card (10-roi.css); its height is set by
+   the resize handle and remembered (xds_frame_plot.js). */
+.xds-plot-card {
+  margin-top: 4px;
+}
+
+.xds-plot-card .roi-plot-header {
+  gap: 4px;
+}
+
+.xds-series-field {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
+
 .xds-series-field select {
   width: 100%;
+  min-width: 0;
+  font-size: var(--font-size-sm);
 }
 
 .xds-plot {
-  display: block;
-  width: 100%;
-  height: 120px;
-  border-radius: var(--radius-sm);
   cursor: crosshair;
+}
+
+.xds-plot[data-pan-zone="x"] {
+  cursor: ew-resize;
 }
 
 .xds-plot:focus-visible {
   outline: none;
   box-shadow: var(--focus-ring);
-}
-
-.xds-stats-button {
-  align-self: flex-start;
 }
 
 /* The Statistics dialog. */
