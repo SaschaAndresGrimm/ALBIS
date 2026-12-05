@@ -38,6 +38,14 @@ import { copyText } from "./clipboard_copy.js";
 import { t } from "./i18n.js";
 import { notifyError, notifySuccess } from "./toast.js";
 import { HANDOFF_ENDPOINT, handoffKeys } from "./update_handoff_utils.js";
+import {
+  MAX_POLL_FAILURES,
+  RUNNING_DOWNLOAD_STATES,
+  isRetryableFailure,
+  isStartConflict,
+  isStartRefusal,
+  normalizeDownloadStatus,
+} from "./update_download_utils.js";
 
 const FALLBACK_RELEASES_URL = "https://github.com/SaschaAndresGrimm/ALBIS/releases";
 
@@ -65,8 +73,6 @@ const COPY_FEEDBACK_MS = 1500;
 // second is frequent enough for a progress bar to look continuous and slow
 // enough to be free next to the transfer it is reporting on.
 const DOWNLOAD_POLL_MS = 500;
-
-const RUNNING_DOWNLOAD_STATES = ["downloading", "verifying"];
 
 function formatBytes(bytes) {
   if (bytes >= 1024 * 1024) return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
@@ -123,6 +129,11 @@ export function createUpdateCheckController({
   let requestSerial = 0;
   let copyFeedbackTimer = null;
   let pollTimer = null;
+  // Bumped by every stop, so a poll whose request was in flight when the
+  // dialog closed (or a cancel restarted polling) does not schedule another.
+  let pollGeneration = 0;
+  let pollFailures = 0;
+  let dialogOpen = false;
   // What the primary button does right now. Resolved in render() so the click
   // handler never has to work it out a second time and reach a different
   // answer than the label the user read.
@@ -245,22 +256,6 @@ export function createUpdateCheckController({
     return handoffKeys(latestPayload.install_kind);
   }
 
-  function normalizeDownloadStatus(payload) {
-    const status = String(payload?.status || "idle");
-    return {
-      status: ["idle", "downloading", "verifying", "ready", "failed", "cancelled"].includes(status)
-        ? status
-        : "idle",
-      name: String(payload?.name || ""),
-      path: String(payload?.path || ""),
-      bytes_downloaded: Number(payload?.bytes_downloaded) || 0,
-      bytes_total: Number(payload?.bytes_total) || 0,
-      sha256: String(payload?.sha256 || ""),
-      checksum: String(payload?.checksum || "pending"),
-      signature: String(payload?.signature || "pending"),
-      message: String(payload?.message || ""),
-    };
-  }
 
   /**
    * The download state worth showing, or null.
@@ -280,11 +275,6 @@ export function createUpdateCheckController({
   function isDownloadRunning() {
     const active = activeDownload();
     return Boolean(active && RUNNING_DOWNLOAD_STATES.includes(active.status));
-  }
-
-  function isRetryableFailure(download) {
-    if (downloadRefused) return false;
-    return download.checksum !== "mismatch" && download.signature !== "invalid";
   }
 
   function canDownloadInApp() {
@@ -517,7 +507,9 @@ export function createUpdateCheckController({
       // start would be refused again, so the release page is the way out. A
       // download that broke off (network, timeout, disk) is worth another
       // try, and falls through to Download.
-      if (active.status === "failed" && !isRetryableFailure(active)) return "release_page";
+      if (active.status === "failed" && !isRetryableFailure(active, { refused: downloadRefused })) {
+        return "release_page";
+      }
     }
     if (canDownloadInApp()) return "download";
     // The backend will not fetch it, so the browser does -- the Tier-0 path,
@@ -664,6 +656,7 @@ export function createUpdateCheckController({
   }
 
   function stopPolling() {
+    pollGeneration += 1;
     if (pollTimer) {
       window.clearTimeout(pollTimer);
       pollTimer = null;
@@ -676,9 +669,11 @@ export function createUpdateCheckController({
         cache: "no-store",
       });
       downloadStatus = normalizeDownloadStatus(payload);
+      pollFailures = 0;
     } catch {
-      // The transfer runs in the backend; a failed poll says nothing about it,
-      // so the last known state is kept rather than being reported as an error.
+      // The transfer runs in the backend; one failed poll says nothing about
+      // it, so the last known state is kept. Many in a row are counted.
+      pollFailures += 1;
     }
     return downloadStatus;
   }
@@ -700,6 +695,8 @@ export function createUpdateCheckController({
 
   function schedulePoll() {
     stopPolling();
+    if (!dialogOpen) return;
+    const generation = pollGeneration;
     pollTimer = window.setTimeout(async () => {
       pollTimer = null;
       await refreshDownloadStatus();
@@ -707,6 +704,16 @@ export function createUpdateCheckController({
       // whether that file may be installed is part of what the ready state
       // has to render.
       if (!isDownloadRunning()) await refreshApplyStatus();
+      if (generation !== pollGeneration || !dialogOpen) return;
+      if (pollFailures >= MAX_POLL_FAILURES && isDownloadRunning()) {
+        // The backend stopped answering: say the download did not complete
+        // rather than show "downloading" forever.
+        downloadStatus = normalizeDownloadStatus({
+          ...downloadStatus,
+          status: "failed",
+          message: t("update_check.download.failed"),
+        });
+      }
       render();
       if (isDownloadRunning() || isApplyRunning()) schedulePoll();
     }, DOWNLOAD_POLL_MS);
@@ -763,12 +770,15 @@ export function createUpdateCheckController({
       downloadRefused = false;
     } catch (err) {
       console.warn("Update download could not be started", err);
-      downloadRefused = true;
+      downloadRefused = isStartRefusal(err);
       downloadStatus = normalizeDownloadStatus({
         status: "failed",
         name: latestPayload.download_name,
         message: t("update_check.download.failed"),
       });
+      // A 409 means one is already running (another tab, or a reload): show
+      // that one rather than a failure.
+      if (isStartConflict(err)) await refreshDownloadStatus();
     }
     render();
     if (isDownloadRunning()) schedulePoll();
@@ -840,6 +850,7 @@ export function createUpdateCheckController({
     resetCopyFeedback();
     // The transfer is the backend's, and closing the dialog is not a decision
     // to abandon it -- only the polling stops.
+    dialogOpen = false;
     stopPolling();
     const switchOff = canOfferStartupOptOut() && Boolean(updateCheckSkipStartup?.checked);
     openedOnStartup = false;
@@ -856,6 +867,7 @@ export function createUpdateCheckController({
     modalState = "loading";
     latestPayload = { ...emptyPayload(), current_version: state.backendVersion || "" };
     render();
+    dialogOpen = true;
     openModal(updateCheckModal, { focusTarget: updateCheckCloseIcon || updateCheckClose || updateCheckAction });
 
     try {
@@ -898,9 +910,18 @@ export function createUpdateCheckController({
       }
       latestPayload = normalized;
       modalState = "update_available";
+      // As in openAndCheck: a download may already be running or done in the
+      // backend (the page was reloaded), and the dialog has to show that
+      // rather than offer to start again.
+      await refreshDownloadStatus();
+      if (activeRequest !== requestSerial) return null;
+      await refreshApplyStatus();
+      if (activeRequest !== requestSerial) return null;
       openedOnStartup = true;
       render();
+      dialogOpen = true;
       openModal(updateCheckModal, { focusTarget: updateCheckCloseIcon || updateCheckClose || updateCheckAction });
+      if (isDownloadRunning() || isApplyRunning()) schedulePoll();
       return normalized;
     } catch {
       return null;

@@ -108,11 +108,17 @@ function buildFetchMock({ update, start, statusQueue = [], posts }) {
     }
     if (requestUrl.endsWith("/api/update-download/start")) {
       posts.push({ url: "start", body: JSON.parse(String(init?.body || "{}")) });
+      // An Error with a status is an HTTP answer; one without never arrived.
+      if (start instanceof Error && start.status) {
+        return { ok: false, status: start.status, json: async () => ({ detail: start.message }) };
+      }
       if (start instanceof Error) throw start;
       return { ok: true, json: async () => start };
     }
     if (requestUrl.endsWith("/api/update-download/status") && method === "GET") {
       const next = statusQueue.length > 1 ? statusQueue.shift() : statusQueue[0];
+      // An Error in the queue is a poll that fails: the backend went away.
+      if (next instanceof Error) throw next;
       return { ok: true, json: async () => next ?? downloadPayload() };
     }
     if (requestUrl.endsWith("/api/update-download/cancel")) {
@@ -475,7 +481,10 @@ describe("in-app update download", () => {
   });
 
   it("reports a refused start without claiming a download is running", async () => {
-    const { controller } = await initialize({ start: new Error("403") });
+    // 403: in-app downloads are switched off, so asking again would not help.
+    const { controller } = await initialize({
+      start: Object.assign(new Error("403"), { status: 403 }),
+    });
 
     await controller.openAndCheck();
     action()?.click();
@@ -484,5 +493,103 @@ describe("in-app update download", () => {
     expect(progress()?.hidden).toBe(true);
     expect(verify()?.textContent).toContain("The download did not complete.");
     expect(action()?.textContent).toBe("Open Release Page");
+  });
+
+  it("offers the download again when the start was lost on the network", async () => {
+    // No status: the request never reached ALBIS. That is not a refusal.
+    const { controller } = await initialize({ start: new Error("Failed to fetch") });
+
+    await controller.openAndCheck();
+    action()?.click();
+    await settle(2);
+
+    expect(verify()?.textContent).toContain("The download did not complete.");
+    expect(action()?.textContent).toBe("Download Update");
+  });
+
+  it("shows the running download when the start finds one already going", async () => {
+    // Another tab, or a reload, started it: the backend answers 409.
+    const running = downloadPayload({
+      status: "downloading",
+      name: ASSET_NAME,
+      bytes_downloaded: 10,
+      bytes_total: 100,
+    });
+    const { controller } = await initialize({
+      start: Object.assign(new Error("409"), { status: 409 }),
+      statusQueue: [running],
+    });
+
+    await controller.openAndCheck();
+    action()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(progress()?.hidden).toBe(false);
+    expect(verify()?.textContent).not.toContain("did not complete");
+  });
+
+  it("stops polling once the dialog is closed, even mid-request", async () => {
+    let resolveStatus;
+    const running = downloadPayload({ status: "downloading", name: ASSET_NAME, bytes_total: 100 });
+    const { controller } = await initialize({ initialStatus: running, statusQueue: [running] });
+    await controller.openAndCheck();
+
+    // Hold the next poll's request open, close the dialog, then let it answer.
+    const realFetch = global.fetch;
+    global.fetch = vi.fn((url, init) => {
+      if (String(url).endsWith("/api/update-download/status")) {
+        return new Promise((resolve) => {
+          resolveStatus = () => resolve({ ok: true, json: async () => running });
+        });
+      }
+      return realFetch(url, init);
+    });
+    await vi.advanceTimersByTimeAsync(600);
+    expect(resolveStatus).toBeTypeOf("function");
+    controller.close();
+    resolveStatus();
+    await vi.advanceTimersByTimeAsync(0);
+
+    const statusCalls = () =>
+      global.fetch.mock.calls.filter(([url]) => String(url).endsWith("/update-download/status"))
+        .length;
+    const before = statusCalls();
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(statusCalls()).toBe(before);
+  });
+
+  it("gives up on a backend that stopped answering instead of showing downloading forever", async () => {
+    const running = downloadPayload({ status: "downloading", name: ASSET_NAME, bytes_total: 100 });
+    const { controller } = await initialize({
+      initialStatus: running,
+      statusQueue: [new Error("Failed to fetch")],
+    });
+    await controller.openAndCheck();
+
+    await vi.advanceTimersByTimeAsync(600 * 25);
+
+    expect(verify()?.textContent).toContain("The download did not complete.");
+    expect(action()?.textContent).toBe("Download Update");
+    const calls = global.fetch.mock.calls.length;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(global.fetch.mock.calls.length).toBe(calls);
+  });
+
+  it("opens the startup dialog onto a download that is already running", async () => {
+    // The page was reloaded mid-download: the startup dialog used to offer
+    // Download, and the click then failed with "already in progress".
+    const running = downloadPayload({
+      status: "downloading",
+      name: ASSET_NAME,
+      bytes_downloaded: 10,
+      bytes_total: 100,
+    });
+    const { controller, posts } = await initialize({ initialStatus: running });
+
+    await controller.checkOnStartup();
+
+    expect(progress()?.hidden).toBe(false);
+    expect(action()?.hidden).toBe(true);
+    expect(posts).toEqual([]);
   });
 });

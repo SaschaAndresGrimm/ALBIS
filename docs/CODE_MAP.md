@@ -150,8 +150,8 @@ Related docs: [Developer Guide](DEVELOPER_GUIDE.md) · [Architecture](ARCHITECTU
   - Side-panel layout, sections and mobile drag; tab and section listeners; the remembered tab; which optional Analysis tools a user hides.
 - `frontend/modules/hover_tips.js`, `frontend/modules/hover_tip_utils.js`, `frontend/modules/info_tips.js`:
   - The hover tooltip (a control's name and shortcut, or why it is unavailable) and the "?" buttons that explain an option in place.
-- `frontend/modules/settings_controller.js`, `frontend/modules/backend_status_controller.js`, `frontend/modules/backend_log_viewer_controller.js`, `frontend/modules/update_check_controller.js`, `frontend/modules/update_handoff_utils.js`:
-  - The Settings dialog, the backend health and live badge, View Log, and the release check with what to do for each kind of install (Quit and Open Disk Image goes through the quit controller).
+- `frontend/modules/settings_controller.js`, `frontend/modules/backend_status_controller.js`, `frontend/modules/backend_log_viewer_controller.js`, `frontend/modules/update_check_controller.js`, `frontend/modules/update_handoff_utils.js`, `frontend/modules/update_download_utils.js`:
+  - The Settings dialog, the backend health and live badge, View Log, and the release check with what to do for each kind of install (Quit and Open Disk Image goes through the quit controller). `update_download_utils.js` decides what a download's status allows next: a retry, or the release page.
 
 ### Opening files and live sources
 

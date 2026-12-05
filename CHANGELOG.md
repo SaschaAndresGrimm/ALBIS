@@ -11,6 +11,13 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 - **Cancel stops an update download at once.** In **Help → Check for Updates**, Cancel used to wait for the download to read its next 256 KB. On a slow connection that could take long enough that the button seemed to do nothing, and the dialog kept saying it was downloading. The dialog now shows the download as cancelled straight away. ALBIS removes the partial file once the connection lets go, and a new download can start right away.
 - **An update download that broke off can be started again.** When the connection dropped or timed out, the dialog said the download did not complete but offered only **Open Release Page**. It now offers **Download Update** again. A download that fails its checksum or signature check still points to the release page, because fetching the same file again would not help.
+- **Reloading the page during an update download shows the download.** The update dialog that opens at startup did not ask ALBIS whether a download was already running. It offered **Download Update**, and the click then failed with "already in progress" while the file was still arriving. It now opens onto the progress bar. Starting a download that another tab already started shows that download too.
+- **The update dialog stops asking for progress once it is closed.** Closing it while a progress request was on its way left the dialog asking every half second in the background. If ALBIS stopped answering, an open dialog stayed on "downloading" forever. It now stops after ten seconds without an answer and says the download did not complete.
+- **Installing an update starts the installer once, even after a double click.** Two Install requests a moment apart could both start the installer, or both write the new AppImage.
+
+### Security
+
+- **In-app update downloads come only from ALBIS's own releases.** ALBIS accepted a download from any GitHub repository and checked it against the checksum list published beside it. A release in another repository brings a checksum list that matches its own file, so the check proved nothing. A program on the computer, or anyone on the network when ALBIS serves to the network, could have had ALBIS fetch such a file, and install it where in-app install is allowed. Only `github.com/SaschaAndresGrimm/ALBIS/releases/download/` is accepted now, and the file name has to be the one the URL fetches.
 
 ## [0.51.0] - 2026-12-06
 
