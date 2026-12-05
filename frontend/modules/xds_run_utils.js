@@ -306,35 +306,6 @@ export function centreOnDetector(x, y, width, height) {
   );
 }
 
-// ---- what to paste into XDS.INP --------------------------------------------------
-
-function fixed(value, digits) {
-  return Number(value).toFixed(digits);
-}
-
-/**
- * The detector as XDS.INP states it, from the geometry ALBIS calculates with:
- * the beam centre in XDS's pixels (ALBIS's plus one), the distance, the
- * wavelength and the detector's size. ORGX and ORGY are where the beam meets
- * a flat detector square on, which is what XDS's generate_XDS.INP writes too;
- * IDXREF refines the rest. Null without a centre and a distance.
- */
-export function xdsInpLines({ centerX, centerY, distanceMm, energyEv, pixelSizeXUm, pixelSizeYUm, width, height } = {}) {
-  if (!Number.isFinite(centerX) || !Number.isFinite(centerY) || !(distanceMm > 0)) return null;
-  const lines = [
-    `ORGX= ${fixed(centerX + 1, 2)} ORGY= ${fixed(centerY + 1, 2)}`,
-    `DETECTOR_DISTANCE= ${fixed(distanceMm, 3)}`,
-  ];
-  const wavelength = wavelengthFromEnergy(energyEv);
-  if (wavelength) lines.push(`X-RAY_WAVELENGTH= ${fixed(wavelength, 5)}`);
-  const qx = pixelSizeXUm > 0 ? pixelSizeXUm / 1000 : null;
-  const qy = pixelSizeYUm > 0 ? pixelSizeYUm / 1000 : qx;
-  if (Number.isInteger(width) && Number.isInteger(height) && qx && qy) {
-    lines.push(`NX= ${width} NY= ${height}  QX= ${Number(qx.toPrecision(6))}  QY= ${Number(qy.toPrecision(6))}`);
-  }
-  return `${lines.join("\n")}\n`;
-}
-
 // ---- per image -------------------------------------------------------------------
 
 /**

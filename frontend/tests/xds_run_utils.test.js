@@ -29,7 +29,6 @@ import {
   spaceGroupText,
   valueAtFrame,
   viewFrames,
-  xdsInpLines,
 } from "../modules/xds_run_utils.js";
 
 const batch = {
@@ -137,28 +136,6 @@ describe("whether a run belongs to the open data", () => {
   it("tells a beam centre off the detector, as the customer's files had", () => {
     expect(centreOnDetector(1077, 1107, 1030, 1064)).toBe(false);
     expect(centreOnDetector(480.5, 166, 1030, 1064)).toBe(true);
-  });
-});
-
-describe("XDS.INP lines", () => {
-  it("writes the beam centre in XDS's pixels, from 1", () => {
-    const text = xdsInpLines({
-      centerX: 481.96,
-      centerY: 163.82,
-      distanceMm: 39.824,
-      energyEv: 12398.419843320026 / 3.35093,
-      pixelSizeXUm: 75,
-      pixelSizeYUm: 75,
-      width: 1030,
-      height: 1064,
-    });
-    expect(text).toBe(
-      "ORGX= 482.96 ORGY= 164.82\nDETECTOR_DISTANCE= 39.824\nX-RAY_WAVELENGTH= 3.35093\nNX= 1030 NY= 1064  QX= 0.075  QY= 0.075\n",
-    );
-  });
-
-  it("has nothing to copy without a centre and a distance", () => {
-    expect(xdsInpLines({ centerX: 1, centerY: 2 })).toBeNull();
   });
 });
 

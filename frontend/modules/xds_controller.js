@@ -24,8 +24,6 @@
  * - Per image: values of INTEGRATE.LP plotted against the frame, two at a
  *   time, zoomable, and a click goes there (xds_frame_plot.js).
  * - Statistics…: CORRECT.LP and IDXREF.LP in a dialog (xds_stats_dialog.js).
- * - Copy for XDS.INP: the geometry ALBIS is using, as XDS.INP lines, with or
- *   without a run.
  *
  * The run stays when another file is opened, and is checked against it:
  * the detector, pixel, wavelength and the run's template. When they disagree
@@ -67,7 +65,6 @@ import {
   templateMatchesFile,
   viewFrames,
   withRecent,
-  xdsInpLines,
 } from "./xds_run_utils.js";
 
 export const XDS_RUNS_STORAGE_KEY = "albis.xdsRuns";
@@ -114,7 +111,7 @@ export function createXdsController({ core, state, analysisState, elements, call
     xdsUseGeometry,
     xdsGeometryHint,
     xdsUseAnyway,
-    xdsCopyInp,
+    xdsGeometry,
     xdsReflections,
     xdsSpreadAuto,
     xdsSpread,
@@ -147,7 +144,6 @@ export function createXdsController({ core, state, analysisState, elements, call
     getGeometryFileOrigin = () => "",
     getSourceGeometry = () => ({}),
     getRingParams = () => null,
-    getResolvedGeometry = () => null,
     showRings,
   } = callbacks;
 
@@ -412,31 +408,6 @@ export function createXdsController({ core, state, analysisState, elements, call
     render();
   }
 
-  async function copyInpLines() {
-    if (!state.hasFrame) {
-      setStatus?.(t("summary.waiting_frame"), { tone: "warning" });
-      return;
-    }
-    const params = getRingParams() || {};
-    const values = getResolvedGeometry()?.values || {};
-    const text = xdsInpLines({
-      centerX: params.markerX,
-      centerY: params.markerY,
-      distanceMm: params.distanceMm,
-      energyEv: params.energyEv,
-      pixelSizeXUm: values.pixelSizeXUm,
-      pixelSizeYUm: values.pixelSizeYUm,
-      width: state.width,
-      height: state.height,
-    });
-    if (!text) {
-      setStatus?.(t("xds.copy_inp.missing"), { tone: "warning" });
-      return;
-    }
-    const copied = await copyText(text);
-    setStatus?.(t(copied ? "xds.copy_inp.done" : "xds.copy.failed"), copied ? {} : { tone: "warning" });
-  }
-
   // ---- reflections ----------------------------------------------------------
 
   function view() {
@@ -641,8 +612,7 @@ export function createXdsController({ core, state, analysisState, elements, call
       xdsUseGeometry.closest("label")?.classList.toggle("is-disabled", !file);
     }
     let hint = "";
-    if (!summary) hint = t("xds.geometry.no_run");
-    else if (!file) hint = t("xds.geometry.none");
+    if (!file) hint = t("xds.geometry.none");
     else if (aside && geometryWanted()) hint = t("xds.geometry.set_aside");
     else if (geometryWanted() && getGeometryFileOrigin() === "override") hint = t("xds.geometry.override_wins");
     else if (summary.geometry.kind === "starting") hint = t("xds.geometry.starting", { file: summary.geometry.file });
@@ -782,7 +752,6 @@ export function createXdsController({ core, state, analysisState, elements, call
       else if (nearby) setSummaryChip(xdsSummaryEl, t("xds.summary.count_nearby", { count: onView, nearby }), "active");
       else setSummaryChip(xdsSummaryEl, t("xds.summary.count", { count: onView }), "active");
     }
-    setControlAvailability(xdsCopyInp, state.hasFrame ? "" : t("summary.waiting_frame"));
     setControlAvailability(xdsFindNext, summary?.reflections ? "" : t("xds.reflections.none_in_run"));
     if (xdsFind) xdsFind.disabled = !summary?.reflections;
   }
@@ -796,6 +765,7 @@ export function createXdsController({ core, state, analysisState, elements, call
     }
     if (xdsSource) xdsSource.hidden = hasRun && !editing;
     if (xdsRun) xdsRun.hidden = !hasRun;
+    if (xdsGeometry) xdsGeometry.hidden = !hasRun;
     if (xdsReflections) xdsReflections.hidden = !summary?.reflections;
     if (xdsPlotCard) xdsPlotCard.hidden = !perImageOptions(summary).length;
     renderFacts();
@@ -894,7 +864,6 @@ export function createXdsController({ core, state, analysisState, elements, call
     savePrefs();
     renderPlot();
   });
-  xdsCopyInp?.addEventListener("click", () => void copyInpLines());
   xdsPlotCsv?.addEventListener("click", () => summary && exportPlotCsv(plotExport()));
   xdsPlotPng?.addEventListener("click", () => summary && exportPlotPng(plotExport()));
   xdsStatsBtn?.addEventListener("click", () => summary && dialog.open(summary));

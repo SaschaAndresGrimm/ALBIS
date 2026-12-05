@@ -1438,12 +1438,11 @@
                 </div>
                 <dl class="xds-facts" id="xds-facts"></dl>
               </div>
-              <div class="xds-group-title" data-i18n="xds.geometry.title">Geometry</div>
-              <label class="checkbox xds-use-geometry"><input id="xds-use-geometry" type="checkbox" /><span data-i18n="xds.use_geometry">Use XDS geometry for rings and d</span></label>
-              <div class="field-hint is-info is-hidden" id="xds-geometry-hint"></div>
-              <div class="xds-actions">
+              <div class="xds-geometry" id="xds-geometry" hidden>
+                <div class="xds-group-title" data-i18n="xds.geometry.title">Geometry</div>
+                <label class="checkbox xds-use-geometry"><input id="xds-use-geometry" type="checkbox" /><span data-i18n="xds.use_geometry">Use XDS geometry for rings and d</span></label>
+                <div class="field-hint is-info is-hidden" id="xds-geometry-hint"></div>
                 <button id="xds-use-anyway" class="btn btn-secondary" type="button" data-i18n="xds.use_anyway" hidden>Use anyway</button>
-                <button id="xds-copy-inp" class="btn btn-secondary" type="button" data-i18n="xds.copy_inp.button" data-i18n-title="xds.copy_inp.title" title="Copy the beam centre, distance, wavelength and detector size ALBIS is using, as XDS.INP lines">Copy for XDS.INP</button>
               </div>
               <div class="xds-reflections" id="xds-reflections" hidden>
                 <div class="xds-group-title" data-i18n="xds.reflections.title">Reflections on the image</div>

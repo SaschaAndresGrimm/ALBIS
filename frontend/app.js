@@ -1490,7 +1490,6 @@ core.xds = createXdsController({ core, state, analysisState, elements: appElemen
   openModal: (...args) => openModal(...args), closeModal: (...args) => closeModal(...args),
   setRunGeometryFile: (path) => geometryParamsController?.setRunGeometryFile(path),
   getGeometryFileOrigin: () => geometryParamsController?.geometryFileOrigin() || "",
-  getResolvedGeometry: () => geometryParamsController?.getResolved() || null,
   getSourceGeometry: () => analysisState.geometrySource?.values || {},
   showRings: (values) => { ringListController.setRings(values); if (!analysisState.ringsEnabled) appElements.ringsToggle?.click(); },
 } });

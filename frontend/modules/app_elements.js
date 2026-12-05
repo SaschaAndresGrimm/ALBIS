@@ -340,7 +340,7 @@ export function queryAppElements(doc = document) {
     xdsUseGeometry: byId("xds-use-geometry"),
     xdsGeometryHint: byId("xds-geometry-hint"),
     xdsUseAnyway: byId("xds-use-anyway"),
-    xdsCopyInp: byId("xds-copy-inp"),
+    xdsGeometry: byId("xds-geometry"),
     xdsReflections: byId("xds-reflections"),
     xdsSpreadAuto: byId("xds-spread-auto"),
     xdsSpread: byId("xds-spread"),

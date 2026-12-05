@@ -115,8 +115,8 @@ function setup({ file = "data/collect_01_00001_master.h5", origin = "" } = {}) {
     <div id="run-row" hidden><span id="run-name"></span><button id="change"></button><button id="clear"></button></div>
     <div id="source"><input id="path" /><button id="browse"></button><label id="recent-field"><select id="recent"></select></label></div>
     <div id="run" hidden><button id="stats"></button><dl id="facts"></dl></div>
-    <label><input id="use" type="checkbox" /></label><div id="geometry-hint"></div>
-    <button id="anyway" hidden></button><button id="copy"></button>
+    <div id="geometry" hidden><label><input id="use" type="checkbox" /></label><div id="geometry-hint"></div>
+    <button id="anyway" hidden></button></div>
     <div id="reflections" hidden>
       <input id="auto" type="checkbox" /><input id="spread" type="number" />
       <input id="find" /><button id="find-next"></button>
@@ -135,7 +135,6 @@ function setup({ file = "data/collect_01_00001_master.h5", origin = "" } = {}) {
     getGeometryFileOrigin: () => origin,
     getSourceGeometry: () => analysisState.geometrySource.values,
     getRingParams: () => ({ energyEv: 12398.419843320026 / 3.35093, markerX: 480.5, markerY: 165.96, distanceMm: 39.82 }),
-    getResolvedGeometry: () => ({ values: { pixelSizeXUm: 75, pixelSizeYUm: 75 } }),
     showRings: vi.fn(),
   };
   const core = {
@@ -167,7 +166,7 @@ function setup({ file = "data/collect_01_00001_master.h5", origin = "" } = {}) {
       xdsUseGeometry: byId("use"),
       xdsGeometryHint: byId("geometry-hint"),
       xdsUseAnyway: byId("anyway"),
-      xdsCopyInp: byId("copy"),
+      xdsGeometry: byId("geometry"),
       xdsReflections: byId("reflections"),
       xdsSpreadAuto: byId("auto"),
       xdsSpread: byId("spread"),

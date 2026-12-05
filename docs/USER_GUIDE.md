@@ -675,13 +675,6 @@ manually** alone; a geometry file you chose there yourself takes precedence
 while its override is on, and the hint under the box says so. Untick the box
 to go back to the data's own geometry; ALBIS remembers the choice for that run.
 
-**Copy for XDS.INP**, available whether a run is loaded or not, copies the
-geometry ALBIS is using as the lines `XDS.INP` takes: `ORGX`, `ORGY` (ALBIS's
-beam centre plus one, since XDS counts pixels from 1), `DETECTOR_DISTANCE`,
-`X-RAY_WAVELENGTH`, `NX`, `NY`, `QX` and `QY`. Find the beam centre in ALBIS
-(drag it, or type it in [Detector geometry](#detector-geometry)), copy, and
-paste into `XDS.INP` before running XDS.
-
 **Reflections on the image.** The switch in the section's title draws the
 reflections XDS integrated (`XDS_ASCII.HKL`) as diamonds: teal for I/σ of 10
 and more, blue for 1 to 10, grey below 1. A reflection is recorded over several

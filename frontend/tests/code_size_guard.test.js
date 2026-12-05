@@ -37,10 +37,10 @@ const LINE_BASELINE = {
   // body, now formatLevelValue in format_utils.js; -1 for the Min/Max
   // Finder's beta note; -5 for the ring list's elements, now in app_elements.js.
   // +3 for the Find bad pixels "by value" rule: three element lookups.
-  // +9 for XDS Results' wiring (13 lines, after -4 from writing the analysis
+  // +8 for XDS Results' wiring (12 lines, after -4 from writing the analysis
   // overlay's elements and constants on one line each): its callbacks reach
   // the geometry and ring controllers, which only app.js holds.
-  "frontend/app.js": 3465,
+  "frontend/app.js": 3464,
   // +17 in the stylesheet split: one <link> per part in frontend/styles/.
   // +45 for the Min/Max Finder section and its opt-in: markup lives here.
   // +3 for the Below BG / BG to FG / Above FG rows of the statistics.
@@ -55,12 +55,12 @@ const LINE_BASELINE = {
   // title (+1 Whole frame button; the PNG buttons share the action rows).
   // -8 for the box's Start/End fields (+6) and Copy (+1), with the circle's
   // centre and radius fields written one label to a line (-15).
-  // +113 for Analysis -> XDS Results: its section in four groups (the run,
+  // +112 for Analysis -> XDS Results: its section in four groups (the run,
   // geometry, reflections with the Auto toggle and Find, and the per-image
   // plot card with the ROI plots' controls), its Statistics dialog with four
   // tabs, and its Settings -> Tools entry. Markup lives here; the facts and
   // the dialog's tables are built by xds_facts.js and xds_stats_dialog.js.
-  "frontend/index.html": 2680,
+  "frontend/index.html": 2679,
 };
 
 // The only modules that call fetch() themselves: http.js, which every other

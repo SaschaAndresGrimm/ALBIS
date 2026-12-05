@@ -150,8 +150,12 @@
   opacity: 0.55;
 }
 
-#xds-geometry-hint {
-  margin-bottom: 4px;
+.xds-geometry {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin-bottom: var(--space-tight);
 }
 
 .xds-reflections {
