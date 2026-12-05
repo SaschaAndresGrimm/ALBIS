@@ -181,7 +181,15 @@ def _normalize_allowed_hosts(value: Any) -> list[str]:
 # ROI is not among them: everyone uses it. A name not listed here is dropped,
 # so a key written by a newer ALBIS, or a typo, hides nothing. Hidden rather
 # than shown, so a tool added later appears unless someone hid it on purpose.
-HIDEABLE_TOOLS: tuple[str, ...] = ("rings", "peaks", "flatfield", "inpainting", "combine", "minmax")
+HIDEABLE_TOOLS: tuple[str, ...] = (
+    "rings",
+    "peaks",
+    "xds",
+    "flatfield",
+    "inpainting",
+    "combine",
+    "minmax",
+)
 
 
 def _normalize_hidden_tools(value: Any) -> list[str]:

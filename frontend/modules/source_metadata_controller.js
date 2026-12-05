@@ -335,7 +335,7 @@ export function createSourceMetadataController({
     geometryParams?.setGeometryReference(null);
   }
 
-  function applyImageGeometry(payload, cacheKey = "", { overrideActive = false } = {}) {
+  function applyImageGeometry(payload, cacheKey = "", { overrideActive = false, origin = "" } = {}) {
     analysisState.ringGeometryKey = cacheKey ? String(cacheKey) : "";
     const prepared = prepareRingGeometry(payload);
     if (!prepared) {
@@ -350,6 +350,8 @@ export function createSourceMetadataController({
     analysisState.ringGeometry = prepared;
     analysisState.ringGeometrySource = String(prepared.source || "");
     analysisState.geometryOverrideActive = Boolean(overrideActive);
+    // Whose file it is: the user's override, or an XDS run's ("xds").
+    analysisState.geometryFileOrigin = overrideActive ? String(origin || "override") : "";
     // Where the file does not say, the geometry's own pose fills in. A
     // geometry the user chose is a calibration, so its pose wins outright.
     geometryParams?.setGeometryReference(getGeometryReferencePose(prepared), {

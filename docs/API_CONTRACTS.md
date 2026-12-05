@@ -336,6 +336,43 @@ found; uploads are multipart, a `meta` JSON field beside the `pixels`.
   mask of another size; the previous one is kept in `masks/backups/` in the data root, and
   the answer says whether the detector read back what was sent
 
+## XDS Results
+
+Read only, for Analysis → XDS Results. `path` names the folder XDS wrote its
+files to, or any file in it, relative to the data root (or absolute where
+`data.allow_abs_paths` allows), and goes through the same path policy as every
+other endpoint.
+
+- `GET /api/xds/run?path=`: the run's summary (`XdsRunResponse`): which of its files are
+  there (`files`) and which are worth asking for when absent (`missing`); files that could
+  not be read (`problems`); the geometry from the most refined file there is (GXPARM.XDS,
+  XPARM.XDS, XDS_ASCII.HKL, then XDS.INP, with `kind` `refined` or `starting`); the data
+  set (`template` without the folder XDS ran in, `data_range`, and the header's
+  `reflecting_range_deg` and `beam_divergence_deg`); `crystal` (space group,
+  cell, ISa, Wilson B); `statistics` per resolution shell and in total from CORRECT.LP;
+  `indexing` from IDXREF.LP; `per_image` series from INTEGRATE.LP, COLSPOT.LP and INIT.LP;
+  the number of `reflections` in XDS_ASCII.HKL; and XDS's own `warnings`. `404` when the
+  folder holds no XDS files.
+- `GET /api/xds/reflections?path=&first=&last=`: the reflections of XDS_ASCII.HKL centred
+  on ALBIS frames `first` to `last` (from 0, inclusive) as parallel lists: `h`, `k`, `l`,
+  `x`, `y` (ALBIS pixels, the centre of the first pixel at 0), `z` (along the rotation:
+  frame i covers [i, i+1)), `intensity`, `sigma`, `i_sigma`, `d` (Å, from the cell),
+  `peak`, `corr`, and `width`: how far along the rotation the reflection reaches, one
+  standard deviation in frames (the header's `REFLECTING_RANGE_E.S.D.` over each
+  reflection's Lorentz factor, at most 30; null without that header line). At most 20,000, those nearest the middle of the range first; `total`
+  counts them all and `truncated` says when the lists hold fewer. `400` when `last` comes
+  before `first`, `404` without an XDS_ASCII.HKL, `422` for one that is merged or not
+  readable.
+- `GET /api/xds/find?path=&h=&k=&l=`: every observation of that hkl, as the file indexes it
+  (symmetry mates are other reflections), in the same lists, with `first` and `last` the
+  frames they span.
+- Units and numbering: XDS counts pixels and images from 1, ALBIS from 0. Positions are
+  converted (`x = XD − 1`, `y = YD − 1`); `per_image` keeps XDS's image numbers, as in its
+  logs, and so does the summary's `geometry` (`orgx`, `orgy`), while its `center_x_px` and
+  `center_y_px` are where the beam meets the detector in ALBIS's pixels.
+- `GET /api/image/geometry` also takes one of these XDS files as `geometry_file`: one flat
+  panel, with the beam along +z. `422` with the file's name when it cannot be read.
+
 ## JUNGFRAUJOCH Endpoint Diagnostics
 
 - `GET /api/jfjoch/probe`: reachability check for a preview endpoint. `endpoint` accepts a bare

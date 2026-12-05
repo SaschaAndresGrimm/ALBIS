@@ -747,6 +747,8 @@ export function createAnalysisOverlayController({
     // Everything that asks for a new peak search -- a new frame, a mask
     // change -- also changes which pixels are highest and lowest.
     core.minmaxFinder?.schedule();
+    // And which of XDS's reflections are on screen.
+    core.xds?.onFrameChange();
     if (peakFinderScheduled) return;
     peakFinderScheduled = true;
     updatePeaksSectionState();

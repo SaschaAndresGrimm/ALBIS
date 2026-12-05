@@ -87,6 +87,7 @@ from .routes.known_detectors import KnownDetectorRouteDeps, register_known_detec
 from .routes.pixel_mask import PixelMaskRouteDeps, register_pixel_mask_routes
 from .routes.stream import StreamRouteDeps, register_stream_routes
 from .routes.system import SystemRouteDeps, register_system_routes
+from .routes.xds import XdsRouteDeps, register_xds_routes
 from .server_logging import _log_network_exposure, log_requests
 from .services import simplon_control
 from .services.companion_files import companion_metadata_files
@@ -438,11 +439,6 @@ path_policy = PathPolicy(
 )
 
 
-def _safe_rel_path(name: str) -> Path:
-    """Validate user-provided relative paths and block traversal/dot-prefix segments."""
-    return path_policy.safe_rel_path(name)
-
-
 def _resolve_file(name: str) -> Path:
     """Resolve an HDF5 file from relative data-root paths or approved absolute paths."""
     return path_policy.resolve_hdf5_file(name)
@@ -475,11 +471,6 @@ def _resolve_optional_path(name: str) -> Path:
 def _resolve_image_file(name: str) -> Path:
     """Resolve any supported image file path constrained by runtime path policy."""
     return path_policy.resolve_image_file(name)
-
-
-def _is_within(path: Path, root: Path) -> bool:
-    """Return True when `path` is inside `root` after normalization."""
-    return PathPolicy.is_within(path, root)
 
 
 def _parse_ext_filter(exts: str | None) -> set[str]:
@@ -525,7 +516,7 @@ def _latest_image_file(root: Path, allowed_exts: set[str], pattern: str | None) 
 hdf5_stack = HDF5StackService(
     data_dir=runtime_state.data_dir,
     get_allow_abs_paths=lambda: runtime_state.allow_abs_paths,
-    is_within=_is_within,
+    is_within=PathPolicy.is_within,
     get_h5py=_get_h5py,
 )
 
@@ -557,7 +548,7 @@ series_summing = SeriesSummingService(
     SeriesSummingDeps(
         data_dir=runtime_state.data_dir,
         get_allow_abs_paths=lambda: runtime_state.allow_abs_paths,
-        is_within=_is_within,
+        is_within=PathPolicy.is_within,
         logger=logger,
         ensure_hdf5_stack=_ensure_hdf5_stack,
         get_h5py=_get_h5py,
@@ -588,7 +579,7 @@ data_export = DataExportService(
     DataExportDeps(
         data_dir=runtime_state.data_dir,
         get_allow_abs_paths=lambda: runtime_state.allow_abs_paths,
-        is_within=_is_within,
+        is_within=PathPolicy.is_within,
         logger=logger,
         ensure_hdf5_stack=_ensure_hdf5_stack,
         get_h5py=_get_h5py,
@@ -776,12 +767,12 @@ register_file_routes(
         get_max_upload_bytes=_get_max_upload_bytes,
         resolve_dir=_resolve_dir,
         resolve_image_file=_resolve_image_file,
-        is_within=_is_within,
+        is_within=PathPolicy.is_within,
         parse_ext_filter=_parse_ext_filter,
         latest_image_file=_latest_image_file,
         get_cached_scan=scan_cache.get,
         invalidate_scans=scan_cache.clear,
-        safe_rel_path=_safe_rel_path,
+        safe_rel_path=path_policy.safe_rel_path,
         scan_files=_scan_files,
         scan_folders=_scan_folders,
         image_ext_name=_image_ext_name,
@@ -923,6 +914,8 @@ register_data_export_routes(
     ),
 )
 
+
+register_xds_routes(app, XdsRouteDeps(logger=logger, resolve_optional_path=_resolve_optional_path))
 
 register_frame_routes(
     app,

@@ -55,6 +55,8 @@
   --plot-bar: rgba(236, 243, 255, 0.88);
   --plot-line: rgba(236, 243, 255, 0.95);
   --plot-line-glow: rgba(102, 178, 255, 0.2);
+  /* A second series beside --plot-line (XDS Results' per-image plot). */
+  --plot-line-alt: rgba(0, 214, 186, 0.95);
   --plot-marker-outline: rgba(8, 14, 22, 0.85);
   --plot-peak: rgba(255, 196, 110, 0.95);
   /* Behind a caption on a plot (the histogram's BG and FG). */
@@ -217,6 +219,7 @@
   --plot-bar: rgba(44, 64, 96, 0.72);
   --plot-line: rgba(24, 44, 78, 0.95);
   --plot-line-glow: rgba(31, 111, 209, 0.14);
+  --plot-line-alt: rgba(0, 128, 112, 0.95);
   --plot-marker-outline: rgba(255, 255, 255, 0.9);
   --plot-peak: rgba(199, 119, 0, 0.95);
   --plot-label-bg: rgba(255, 255, 255, 0.88);

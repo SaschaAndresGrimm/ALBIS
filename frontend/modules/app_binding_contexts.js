@@ -338,6 +338,8 @@ export function createFileBrowserControllerContext({
         if (autoloadState.running && autoloadState.mode === "file" && autoloadState.watchEnabled) {
           core.autoloadOrchestration.autoloadTick();
         }
+      } else if (mode === "xds") {
+        core.xds?.loadRun(selectedPath);
       } else if (mode === "series-sum") {
         const picked = selectedPath.replace(/[\\/]$/, "");
         if (elements.seriesSumOutput) {
