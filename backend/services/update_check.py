@@ -62,11 +62,14 @@ CACHE_TTL_SECONDS = 300.0
 # The published container image, from `.github/workflows/docker.yml`.
 DOCKER_IMAGE = "ghcr.io/saschaandresgrimm/albis"
 
-# A release asset download only ever comes from GitHub. The URL arrives inside
-# a JSON body, so it is treated as data to be checked rather than a location to
-# be trusted: a link handed to the interface gets opened in the user's browser,
-# and that is not something a malformed or tampered payload should get to aim.
-ALLOWED_ASSET_URL_PREFIX = "https://github.com/"
+# A release asset download only ever comes from ALBIS's own releases. The URL
+# arrives inside a JSON body, so it is treated as data to be checked rather than
+# a location to be trusted: a link handed to the interface gets opened in the
+# user's browser, and that is not something a malformed or tampered payload
+# should get to aim. Any GitHub repository is not enough: the checksum list is
+# fetched from beside the asset, so a release in someone else's repository
+# would bring a checksum list that "verifies" its own file.
+ALLOWED_ASSET_URL_PREFIX = "https://github.com/SaschaAndresGrimm/ALBIS/releases/download/"
 
 # The AppImage is the one asset named with the kernel's architecture spelling
 # rather than the release vocabulary, because `appimagetool` requires it.

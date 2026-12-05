@@ -295,6 +295,10 @@ class UpdateDownloadService:
     def start(self, url: str, name: str) -> dict[str, object]:
         safe_url = validate_asset_url(url)
         safe_name = validate_asset_name(name)
+        # The name picks the line in the checksum list and the file on disk, so
+        # it has to be the file the URL fetches, not a name chosen beside it.
+        if safe_url.rpartition("/")[2] != safe_name:
+            raise DownloadRefusedError("Refused an asset name that does not match its URL")
 
         with self._lock:
             if self._state.status in (STATUS_DOWNLOADING, STATUS_VERIFYING):

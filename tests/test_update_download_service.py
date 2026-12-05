@@ -143,9 +143,23 @@ def test_asset_url_must_be_a_github_release_download() -> None:
         "https://objects.githubusercontent.com/x",
         "file:///etc/passwd",
         "",
+        # Another repository's release brings its own checksum list, which
+        # would "verify" its own file -- so only ALBIS's releases are fetched.
+        "https://github.com/evil/ALBIS/releases/download/v1.0.0/" + ASSET_NAME,
+        "https://github.com/SaschaAndresGrimm/ALBIS-fork/releases/download/v1/" + ASSET_NAME,
+        "https://github.com/SaschaAndresGrimm/ALBIS/archive/v1.0.0.zip",
     ):
         with pytest.raises(DownloadRefusedError):
             validate_asset_url(hostile)
+
+
+def test_the_asset_name_must_be_the_file_the_url_fetches(tmp_path) -> None:
+    # The name picks the checksum line and the file on disk; a different name
+    # beside the URL would check one file against another's digest.
+    service = _service(tmp_path)
+    with pytest.raises(DownloadRefusedError):
+        service.start(url=ASSET_URL, name="ALBIS-Setup-windows-x64-v1.0.0-abc1234.exe")
+    assert service.status()["status"] == "idle"
 
 
 def test_checksum_list_is_resolved_inside_the_same_release() -> None:

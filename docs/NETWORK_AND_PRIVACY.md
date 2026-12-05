@@ -70,7 +70,8 @@ GET https://github.com/SaschaAndresGrimm/ALBIS/releases/download/<tag>/SHA256SUM
   unverified rather than withheld.
 - **What is sent.** Three ordinary HTTPS GETs with no request body and no
   identifier. A redirect that is not HTTPS is refused. Only URLs under
-  `https://github.com/` are ever fetched.
+  `https://github.com/SaschaAndresGrimm/ALBIS/releases/download/` are ever
+  fetched; a download from any other repository is refused.
 - **Where the file goes.** Your `Downloads` folder when you have one, otherwise
   the system temporary directory. The name is the release asset's own, and the
   interface shows you the full path.
