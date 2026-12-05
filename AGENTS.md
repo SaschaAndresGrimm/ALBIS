@@ -123,7 +123,9 @@ and the glossary.
 
 - User-visible changes get an entry under `## [Unreleased]` in
   [CHANGELOG.md](CHANGELOG.md): a bold first sentence saying what changed for
-  the user, then why, in plain language.
+  the user, then why, in plain language, ending with its pull request or
+  commit link. Security entries name their CVE or GHSA IDs; see
+  [docs/AGENTS.md](docs/AGENTS.md) › Changelog entries.
 - Update [docs/USER_GUIDE.md](docs/USER_GUIDE.md) when a control's behaviour
   or name changes.
 - Commit messages: `type(scope): summary` (`feat`, `fix`, `style`, `docs`,

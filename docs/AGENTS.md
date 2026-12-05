@@ -68,7 +68,23 @@ sentence a user understands, then the detail:
 > - **Background and foreground take the value typed.** A value typed into
 >   either field was clamped to the frame's own minimum and maximum, so a fixed
 >   range across a series, or a foreground above anything in the current frame,
->   could not be set. …
+>   could not be set. … ([#N](https://github.com/SaschaAndresGrimm/ALBIS/pull/N))
+
+- **Only the six standard sections**: `Added`, `Changed`, `Deprecated`,
+  `Removed`, `Fixed`, `Security`. A release's name and summary go in
+  `release-notes/`, not a `Notes` section (`tests/test_changelog_format.py`
+  checks `[Unreleased]`).
+- **Each entry ends with where it came from**: a link to the pull request,
+  written `#N`, and to the issue too when there is one. Add it once the pull
+  request is open. A change committed straight to `main` links its commit,
+  written as the short hash; the release adds any still missing.
+- **Security entries name the advisories**: the CVE or GHSA IDs fixed, and
+  those that remain. The release's SBOM scan (the `Security` workflow's log)
+  lists them. A flaw in ALBIS itself gets a GitHub security advisory, which
+  the maintainer publishes, and the entry links it.
+- Lead the `Changed` entry with **"Changes behaviour:"** when something that
+  worked one way now works another without being asked (a default, a saved
+  setting, a file layout), so it is not read as a pure improvement.
 
 ### Comments in code
 

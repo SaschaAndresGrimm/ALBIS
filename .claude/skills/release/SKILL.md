@@ -41,6 +41,10 @@ gh api repos/SaschaAndresGrimm/ALBIS/dependabot/alerts --jq '[.[]|select(.state=
 If CI is still running, wait for it. If an alert is open or the licence table
 is stale, stop and report; do not release around it. Read the `[Unreleased]`
 section of `CHANGELOG.md`: it becomes the release's record and must read as such.
+Every entry ends with its pull request or commit link; add the missing ones
+(`git log --format='%h %s' -S'<bold lead>' -- CHANGELOG.md` finds the commit).
+Security entries name their CVE or GHSA IDs (see `docs/AGENTS.md` › Changelog
+entries).
 
 ## 2. Bump
 
@@ -65,8 +69,20 @@ then write:
 - `### Added` / `### Changed` / `### Fixed` with short, user-facing bullets,
   each with a bold lead. Taken from the changelog section, but without internals:
   no module names, tests or CI mechanics;
+- under `### Security`, the CVE or GHSA IDs, as in the changelog;
 - `---`, then one paragraph on who should update, and where to find anything
-  that moved.
+  that moved;
+- the verification footer, unchanged:
+
+```markdown
+**Verifying the download.** `SHA256SUMS.txt` is signed with the ALBIS release
+key ([`SIGNING_KEY.asc`](https://github.com/SaschaAndresGrimm/ALBIS/blob/main/SIGNING_KEY.asc),
+fingerprint `F96C C112 D6B4 9230 3C8D  1324 F282 F53D 4BBB 5E98`):
+`gpg --verify SHA256SUMS.txt.sig SHA256SUMS.txt`, then
+`sha256sum --check --ignore-missing SHA256SUMS.txt`. Build provenance:
+`gh attestation verify <file> --repo SaschaAndresGrimm/ALBIS`.
+**Help → Check for Updates** does the same checks for you.
+```
 
 ## 4. Verify, commit, tag
 
