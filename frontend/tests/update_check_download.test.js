@@ -309,6 +309,27 @@ describe("in-app update download", () => {
     expect(action()?.textContent).toBe("Open Release Page");
   });
 
+  it("offers the download again after one that broke off", async () => {
+    // The connection dropped before anything was checked: nothing is wrong
+    // with the file, so retrying is the way forward, not the release page.
+    const { controller, posts } = await initialize({
+      initialStatus: downloadPayload({
+        status: "failed",
+        name: ASSET_NAME,
+        message: "The download did not complete. See the log for details.",
+      }),
+    });
+
+    await controller.openAndCheck();
+    expect(verify()?.textContent).toContain("did not complete");
+    expect(action()?.hidden).toBe(false);
+    expect(action()?.textContent).toBe("Download Update");
+
+    action()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(posts.map((post) => post.url)).toContain("start");
+  });
+
   it("hands over an unverifiable download but says it is unverified", async () => {
     const { controller } = await initialize({
       statusQueue: [

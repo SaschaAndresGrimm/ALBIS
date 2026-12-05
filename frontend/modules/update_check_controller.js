@@ -132,6 +132,9 @@ export function createUpdateCheckController({
   // none. Kept separate from `latestPayload` because it outlives the dialog:
   // closing the modal stops the polling, not the transfer.
   let downloadStatus = null;
+  // The backend turned the start down (disabled, busy): asking again would be
+  // turned down again, so this failure is not offered as a retry.
+  let downloadRefused = false;
   // The backend's view of applying: its own refusal reasons plus, once
   // started, how far it got. Null until asked.
   let applyStatus = null;
@@ -277,6 +280,11 @@ export function createUpdateCheckController({
   function isDownloadRunning() {
     const active = activeDownload();
     return Boolean(active && RUNNING_DOWNLOAD_STATES.includes(active.status));
+  }
+
+  function isRetryableFailure(download) {
+    if (downloadRefused) return false;
+    return download.checksum !== "mismatch" && download.signature !== "invalid";
   }
 
   function canDownloadInApp() {
@@ -505,9 +513,11 @@ export function createUpdateCheckController({
         // path stays in the dialog and there is nothing left to press.
         return latestPayload.reveal_supported ? "reveal" : "none";
       }
-      // A failed or cancelled download leaves the release page as the way out,
-      // and the user can start over from there.
-      if (active.status === "failed") return "release_page";
+      // A file that failed verification would fail it again, and a refused
+      // start would be refused again, so the release page is the way out. A
+      // download that broke off (network, timeout, disk) is worth another
+      // try, and falls through to Download.
+      if (active.status === "failed" && !isRetryableFailure(active)) return "release_page";
     }
     if (canDownloadInApp()) return "download";
     // The backend will not fetch it, so the browser does -- the Tier-0 path,
@@ -750,8 +760,10 @@ export function createUpdateCheckController({
         }),
       });
       downloadStatus = normalizeDownloadStatus(payload);
+      downloadRefused = false;
     } catch (err) {
       console.warn("Update download could not be started", err);
+      downloadRefused = true;
       downloadStatus = normalizeDownloadStatus({
         status: "failed",
         name: latestPayload.download_name,
