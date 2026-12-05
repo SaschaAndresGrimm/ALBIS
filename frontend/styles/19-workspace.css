@@ -523,12 +523,26 @@
   }
 
   /* Where the mouse is: X, Y, value and resolution, the same text as the
-     readout beside the cursor, in fixed-width digits so it does not jitter. */
+     readout beside the cursor, in fixed-width digits so it does not jitter.
+     It is the last entry: its length changes with every move (more digits,
+     an XDS reflection's note), and anything after it -- Sum of 100 frames,
+     Flatfielded -- jumped about with it. Last, only its own end moves, and
+     a long one is cut short rather than pushing the bar. */
   body.canvas-first .viewer-footer-main .viewer-footer-cursor {
     flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
     color: var(--text);
     font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
     white-space: pre;
+  }
+
+  /* The zoom keeps its width from 1.0x to 99.9x, so the entries after it
+     stay put while zooming. */
+  body.canvas-first #footer-zoom {
+    min-width: 10ch;
+    font-variant-numeric: tabular-nums;
   }
 
   body.canvas-first .viewer-footer-main .viewer-footer-cursor[hidden] {

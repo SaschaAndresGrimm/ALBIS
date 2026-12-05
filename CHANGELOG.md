@@ -17,6 +17,7 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 
+- **The status bar stays still while the mouse moves.** The cursor readout (X, Y, value, d, and an XDS reflection's note) is now the last entry, after **Sum of N frames**, **Flatfielded** and **Inpainted**, which used to jump left and right as the readout grew and shrank with every move. The zoom entry keeps its width too, so zooming no longer shifts what follows it.
 - **The built-in help (F1) is accurate again, and its shortcut list is complete.** It left out the **Tools** tab of the Settings dialog, pointed to a **Versions** button for copying the build where the control is **Copy build info** in **Help → About**, and did not list `↑`/`↓` (step by **Step**, or change the threshold) or `Tab` (play and pause), which the User Guide's table now lists as well. The magnifier's line showed `Shift` in the wrong column. Installation details that only matter before ALBIS first starts (the Windows SmartScreen screen, file associations) are left to the README and the guides.
 
 ## [0.50.2] - 2026-12-03
