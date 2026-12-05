@@ -268,6 +268,113 @@ describe("mask_cursor_controller", () => {
   });
 });
 
+describe("mask_cursor_controller: the readout and an XDS reflection", () => {
+  const REFLECTION = {
+    full: "hkl \u22121 \u22121 10  I/σ 17.9, 81 % in view, centred on frame 2175",
+    short: "I/σ 17.9",
+    side: "right",
+  };
+
+  function setup({ cursorReadout = "short", reflection = REFLECTION } = {}) {
+    const canvasWrap = document.createElement("div");
+    canvasWrap.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 400 });
+    const canvasShell = document.createElement("div");
+    canvasShell.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 400 });
+    const cursorOverlay = document.createElement("div");
+    Object.defineProperty(cursorOverlay, "offsetWidth", { value: 80 });
+    const footerCursorEl = document.createElement("span");
+    const footerReflectionEl = document.createElement("span");
+    footerReflectionEl.hidden = true;
+    const controller = createMaskCursorController({
+      apiBase: "/api",
+      state: {
+        hasFrame: true,
+        width: 4,
+        height: 4,
+        zoom: 100,
+        renderOffsetX: 0,
+        renderOffsetY: 0,
+        dataRaw: new Uint32Array(16).fill(5),
+        dtype: "<u4",
+        maskEnabled: false,
+        maskAvailable: false,
+        maskRaw: null,
+        maskShape: null,
+        maskSaturatedEnabled: false,
+        cursorReadout,
+      },
+      elements: {
+        canvasWrap,
+        canvasShell,
+        cursorOverlay,
+        footerCursorEl,
+        footerReflectionEl,
+        histTooltip: document.createElement("div"),
+        maskToggle: document.createElement("input"),
+        maskSaturatedToggle: document.createElement("input"),
+        simplonUrl: document.createElement("input"),
+        simplonVersion: document.createElement("input"),
+      },
+      callbacks: {
+        isHdfFile: vi.fn(),
+        parseDtype: vi.fn(),
+        parseShape: vi.fn(),
+        typedArrayFrom: vi.fn(),
+        getActiveSaturationMax: vi.fn(() => null),
+        redraw: vi.fn(),
+        getDtypeInfo: vi.fn(() => ({ kind: "u", bits: 32 })),
+        formatValue: vi.fn(() => "5"),
+        isSaturatedValue: vi.fn(() => false),
+        getResolutionAtPixel: vi.fn(() => null),
+        getEffectiveScrollLeft: vi.fn(() => 0),
+        getEffectiveScrollTop: vi.fn(() => 0),
+      },
+      core: { xds: { cursorReflection: () => reflection } },
+    });
+    return { controller, cursorOverlay, footerCursorEl, footerReflectionEl };
+  }
+
+  it("keeps the box short and gives the status bar the whole reflection, in an entry of its own", () => {
+    // The box repeated the bar's whole line, about 650 px, over the spots
+    // beside the one pointed at; the label on the image names it already.
+    const { controller, cursorOverlay, footerCursorEl, footerReflectionEl } = setup();
+    controller.updateCursorOverlay({ clientX: 100, clientY: 100 });
+    expect(cursorOverlay.textContent).toBe("X 1 Y 1 Value 5  I/σ 17.9");
+    expect(footerCursorEl.textContent).toBe("X 1 Y 1 Value 5");
+    expect(footerReflectionEl.hidden).toBe(false);
+    expect(footerReflectionEl.textContent).toBe(REFLECTION.full);
+    controller.hideCursorOverlay();
+    expect(footerReflectionEl.hidden).toBe(true);
+  });
+
+  it("shows everything in the box with Full, and no box with Off", () => {
+    const full = setup({ cursorReadout: "full" });
+    full.controller.updateCursorOverlay({ clientX: 100, clientY: 100 });
+    expect(full.cursorOverlay.textContent).toBe(`X 1 Y 1 Value 5  ${REFLECTION.full}`);
+    const off = setup({ cursorReadout: "off" });
+    off.controller.updateCursorOverlay({ clientX: 100, clientY: 100 });
+    expect(off.cursorOverlay.classList.contains("is-visible")).toBe(false);
+    expect(off.footerCursorEl.textContent).toBe("X 1 Y 1 Value 5");
+    expect(off.footerReflectionEl.textContent).toBe(REFLECTION.full);
+  });
+
+  it("opens the box to the left when fewer reflections lie there", () => {
+    const right = setup();
+    right.controller.updateCursorOverlay({ clientX: 200, clientY: 100 });
+    expect(right.cursorOverlay.style.left).toBe("212px");
+    const left = setup({ reflection: { ...REFLECTION, side: "left" } });
+    left.controller.updateCursorOverlay({ clientX: 200, clientY: 100 });
+    expect(left.cursorOverlay.style.left).toBe(`${200 - 12 - 80}px`);
+  });
+
+  it("shows the pixel alone off a reflection", () => {
+    const { controller, cursorOverlay, footerReflectionEl } = setup({ reflection: null });
+    controller.updateCursorOverlay({ clientX: 100, clientY: 100 });
+    expect(cursorOverlay.textContent).toBe("X 1 Y 1 Value 5");
+    expect(footerReflectionEl.hidden).toBe(true);
+  });
+});
+
 describe("mask_cursor_controller mask request races", () => {
   // Two files from the same detector produce same-shaped masks, so
   // alignMaskToFrame cannot tell them apart. Tag the contents to see which one

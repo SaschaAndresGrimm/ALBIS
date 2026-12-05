@@ -567,27 +567,49 @@ export function createXdsController({ core, state, analysisState, elements, call
     scheduleOverlay();
   }
 
-  function cursorNote(index) {
+  /** Screen pixels the box beside the cursor takes, about, for choosing its side. */
+  const READOUT_BOX = { width: 320, height: 28 };
+
+  /**
+   * The reflection under the cursor, for the readout (mask_cursor_controller):
+   * `full` for the status bar (hkl, I/σ, its share of the view, the frame it
+   * is centred on), `short` for the box beside the cursor (I/σ: the label on
+   * the image names it), and `side`, where that box covers fewer of the
+   * other reflections. null off a reflection.
+   */
+  function cursorReflection(index) {
     const markers = analysisState.xdsMarkers;
     if (!enabled || !markers?.length || !state.width) {
       setHovered(null);
-      return "";
+      return null;
     }
     const ix = index % state.width;
     const iy = Math.floor(index / state.width);
-    const radius = Math.max(2, 8 / (state.zoom || 1));
-    const item = nearestReflection(markers, ix, iy, radius);
+    const zoom = state.zoom || 1;
+    const item = nearestReflection(markers, ix, iy, Math.max(2, 8 / zoom));
     setHovered(item);
-    if (!item) return "";
+    if (!item) return null;
+    const iSigma = Number.isFinite(item.iSigma) ? item.iSigma.toFixed(1) : "–";
     const share = percent(item.share);
-    // No d: the readout gives the pixel's own already.
-    let note = t("xds.cursor_note", {
-      hkl: hklText(item),
-      i_sigma: Number.isFinite(item.iSigma) ? item.iSigma.toFixed(1) : "–",
-    });
-    if (share !== null) note += t(summed() ? "xds.cursor_share_view" : "xds.cursor_share", { share });
-    // Which frame it is centred on: with Sum on, the view is a range.
-    return note + t("xds.cursor_centre", { frame: Math.floor(item.z) + 1 });
+    let full = t("xds.cursor_note", { hkl: hklText(item), i_sigma: iSigma }).trim();
+    if (share !== null) full += t(summed() ? "xds.cursor_share_view" : "xds.cursor_share", { share });
+    full += t("xds.cursor_centre", { frame: Math.floor(item.z) + 1 });
+    return { full, short: t("xds.cursor_short", { i_sigma: iSigma }), side: readoutSide(markers, item, zoom) };
+  }
+
+  /** The side of the pointer with fewer reflections where the box would go. */
+  function readoutSide(markers, item, zoom) {
+    const reach = READOUT_BOX.width / zoom;
+    const band = (3 * READOUT_BOX.height) / zoom;
+    let right = 0;
+    let left = 0;
+    for (const other of markers) {
+      if (other === item || Math.abs(other.y - item.y) > band) continue;
+      const dx = other.x - item.x;
+      if (dx > 0 && dx < reach) right += 1;
+      else if (dx < 0 && -dx < reach) left += 1;
+    }
+    return left < right ? "left" : "right";
   }
 
   function pinnedText(item) {
@@ -904,7 +926,7 @@ export function createXdsController({ core, state, analysisState, elements, call
   xdsStatsBtn?.addEventListener("click", () => summary && dialog.open(summary));
 
   // A click on the image that does not move pins the reflection under the
-  // cursor (cursorNote found it), or lets a pinned one go.
+  // cursor (cursorReflection found it), or lets a pinned one go.
   let press = null;
   canvasWrap?.addEventListener("pointerdown", (event) => {
     press = event.button === 0 ? { x: event.clientX, y: event.clientY } : null;
@@ -931,7 +953,7 @@ export function createXdsController({ core, state, analysisState, elements, call
     loadRun,
     clearRun,
     onFrameChange,
-    cursorNote,
+    cursorReflection,
     render,
     isEnabled: () => enabled,
     getSummary: () => summary,

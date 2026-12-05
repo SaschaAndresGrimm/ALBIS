@@ -60,7 +60,9 @@ const LINE_BASELINE = {
   // plot card with the ROI plots' controls), its Statistics dialog with four
   // tabs, and its Settings -> Tools entry. Markup lives here; the facts and
   // the dialog's tables are built by xds_facts.js and xds_stats_dialog.js.
-  "frontend/index.html": 2683,
+  // +5 for Settings -> Viewer -> Readout beside the cursor (4) and the
+  // status bar's entry for the XDS reflection under the cursor (1).
+  "frontend/index.html": 2688,
 };
 
 // The only modules that call fetch() themselves: http.js, which every other

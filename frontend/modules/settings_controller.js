@@ -11,6 +11,12 @@ import { notifyWarning } from "./toast.js";
 import { getThemeController } from "./theme.js";
 import { normalizeThemePreference } from "./theme_utils.js";
 
+/** The box beside the cursor (`ui.cursor_readout`): short, full or off; short for anything else. */
+function normalizeCursorReadout(value) {
+  const mode = String(value || "").toLowerCase();
+  return mode === "full" || mode === "off" ? mode : "short";
+}
+
 export function createSettingsController({
   apiBase,
   state,
@@ -57,6 +63,7 @@ export function createSettingsController({
     settingsPixelLabelMax,
     settingsFrameCache,
     settingsPixelLabelFormat,
+    settingsCursorReadout,
     settingsTheme,
     settingsPixelLabelDrag,
     settingsDataRoot,
@@ -266,6 +273,7 @@ export function createSettingsController({
       "ui.pixel_label_max_labels": settingsPixelLabelMax,
       "ui.frame_cache_mb": settingsFrameCache,
       "ui.pixel_label_format": settingsPixelLabelFormat,
+      "ui.cursor_readout": settingsCursorReadout,
       "ui.pixel_label_show_during_drag": settingsPixelLabelDrag,
     };
   }
@@ -454,6 +462,9 @@ export function createSettingsController({
     if (settingsPixelLabelFormat) {
       settingsPixelLabelFormat.value = String(config?.ui?.pixel_label_format ?? state.pixelLabelFormat ?? "auto");
     }
+    if (settingsCursorReadout) {
+      settingsCursorReadout.value = normalizeCursorReadout(config?.ui?.cursor_readout ?? state.cursorReadout);
+    }
     // Not in the config: the theme is this browser's, as the panel width is,
     // so two people on one shared ALBIS server each keep their own.
     if (settingsTheme) {
@@ -556,6 +567,7 @@ export function createSettingsController({
           return format === "integer" || format === "scientific" ? format : "auto";
         })(),
         pixel_label_show_during_drag: Boolean(settingsPixelLabelDrag?.checked),
+        cursor_readout: normalizeCursorReadout(settingsCursorReadout?.value),
         language: String(settingsLanguage?.value || state.language || "en"),
       },
     };
@@ -593,6 +605,9 @@ export function createSettingsController({
     const format = String(cfg.pixel_label_format || "").toLowerCase();
     if (format === "auto" || format === "integer" || format === "scientific") {
       state.pixelLabelFormat = format;
+    }
+    if (typeof cfg.cursor_readout !== "undefined") {
+      state.cursorReadout = normalizeCursorReadout(cfg.cursor_readout);
     }
     if (typeof cfg.pixel_label_show_during_drag !== "undefined") {
       state.pixelLabelShowDuringDrag = Boolean(cfg.pixel_label_show_during_drag);

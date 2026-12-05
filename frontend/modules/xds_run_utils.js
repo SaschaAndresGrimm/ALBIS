@@ -203,8 +203,10 @@ export function parseHklQuery(text) {
   return values.every(Number.isInteger) ? values : null;
 }
 
+/** hkl as text: the indices with a true minus, as the labels on the image have it. */
 export function hklText(item) {
-  return `${item.h} ${item.k} ${item.l}`;
+  const index = (value) => (value < 0 ? `\u2212${-value}` : String(value));
+  return [item.h, item.k, item.l].map(index).join(" ");
 }
 
 /**

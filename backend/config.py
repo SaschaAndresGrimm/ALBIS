@@ -69,6 +69,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
         "frame_cache_mb": 256,
         "pixel_label_format": "auto",
         "pixel_label_show_during_drag": False,
+        # The box beside the cursor: "short" (the pixel, and an XDS
+        # reflection's I/sigma), "full" (all the status bar says) or "off".
+        "cursor_readout": "short",
         "language": "en",
         # Beta: the Detector tab, which drives a detector over SIMPLON. Off
         # unless switched on, so a default installation cannot control one.
@@ -86,6 +89,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
 
 _LOG_LEVELS = {"DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"}
 _PIXEL_LABEL_FORMATS = {"auto", "integer", "scientific"}
+_CURSOR_READOUTS = {"short", "full", "off"}
 _COMPRESSION_MODES = {"auto", "on", "off"}
 # Public: the routes need this to decide which locale catalogue may be read
 # when titling a native chooser, and an unknown code must never reach a path.
@@ -120,6 +124,7 @@ _CONFIG_VALUE_TYPES: dict[tuple[str, str], tuple[type, ...]] = {
     ("ui", "pixel_label_max_labels"): (int, float, str),
     ("ui", "frame_cache_mb"): (int, float, str),
     ("ui", "pixel_label_format"): (str,),
+    ("ui", "cursor_readout"): (str,),
     ("ui", "pixel_label_show_during_drag"): (bool, int, float, str),
     ("ui", "language"): (str,),
     ("ui", "detector_control"): (bool, int, float, str),
@@ -423,6 +428,9 @@ def normalize_config(raw: dict[str, Any] | None) -> dict[str, Any]:
     )
     if pixel_label_format not in _PIXEL_LABEL_FORMATS:
         pixel_label_format = "auto"
+    cursor_readout = get_str(merged, ("ui", "cursor_readout"), "short").strip().lower()
+    if cursor_readout not in _CURSOR_READOUTS:
+        cursor_readout = "short"
     ui_language = normalize_ui_language(get_str(merged, ("ui", "language"), "en"))
     if ui_language not in UI_LANGUAGES:
         ui_language = "en"
@@ -469,6 +477,7 @@ def normalize_config(raw: dict[str, Any] | None) -> dict[str, Any]:
             "pixel_label_max_labels": pixel_label_max_labels,
             "frame_cache_mb": frame_cache_mb,
             "pixel_label_format": pixel_label_format,
+            "cursor_readout": cursor_readout,
             "pixel_label_show_during_drag": get_bool(
                 merged, ("ui", "pixel_label_show_during_drag"), False
             ),

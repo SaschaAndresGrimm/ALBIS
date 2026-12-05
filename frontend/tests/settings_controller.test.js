@@ -60,6 +60,7 @@ function renderSettingsShell() {
       <input id="settings-pixel-label-min" type="number" />
       <input id="settings-pixel-label-max" type="number" />
       <select id="settings-pixel-label-format"><option value="auto">Auto</option></select>
+      <select id="settings-cursor-readout"><option value="short">Short</option><option value="full">Full</option><option value="off">Off</option></select>
       <input id="settings-pixel-label-drag" type="checkbox" />
       <input id="settings-frame-cache" type="number" />
       <input id="settings-data-root" type="text" />
@@ -183,6 +184,7 @@ async function initializeController({
       settingsPixelLabelMin: document.getElementById("settings-pixel-label-min"),
       settingsPixelLabelMax: document.getElementById("settings-pixel-label-max"),
       settingsPixelLabelFormat: document.getElementById("settings-pixel-label-format"),
+      settingsCursorReadout: document.getElementById("settings-cursor-readout"),
       settingsPixelLabelDrag: document.getElementById("settings-pixel-label-drag"),
       settingsFrameCache: document.getElementById("settings-frame-cache"),
       settingsDataRoot: document.getElementById("settings-data-root"),
@@ -551,6 +553,16 @@ describe("settings controller fields added for reverse-proxy deployments", () =>
       "192.168.1.20",
       "proxy.internal",
     ]);
+  });
+
+  it("saves the readout beside the cursor, and uses it at once", async () => {
+    const { controller, savedConfigs, state } = await initializeController({ initialConfig: configWith({}) });
+    await controller.openSettingsModal();
+    expect(document.getElementById("settings-cursor-readout").value).toBe("short");
+    document.getElementById("settings-cursor-readout").value = "off";
+    await controller.saveSettingsFromModal();
+    expect(savedConfigs[0]?.ui?.cursor_readout).toBe("off");
+    expect(state.cursorReadout).toBe("off");
   });
 
   it("saves an empty field as an empty list rather than a blank entry", async () => {

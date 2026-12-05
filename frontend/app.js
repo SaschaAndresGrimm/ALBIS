@@ -597,7 +597,7 @@ const maskCursorController = createMaskCursorController({
     // Late-bound: the Pixel Mask section is created after this controller.
     getPinnedMask: () => pixelMaskController?.getPinnedMask() || null,
     onMaskChanged: () => pixelMaskController?.render(),
-    getCursorNote: (index) => (pixelMaskController?.cursorNote(index) || "") + (core.xds?.cursorNote(index) || ""),
+    getCursorNote: (index) => pixelMaskController?.cursorNote(index) || "",
   },
 });
 const {

@@ -538,6 +538,19 @@
     white-space: pre;
   }
 
+  /* An XDS reflection under the cursor, as an entry of its own after the
+     pixel's, in the colour of the strong reflections' markers, so the two
+     read as two things. */
+  body.canvas-first .viewer-footer-main .viewer-footer-reflection {
+    flex: 0 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    color: var(--xds-text);
+    font-variant-numeric: tabular-nums;
+    text-overflow: ellipsis;
+    white-space: pre;
+  }
+
   /* The zoom keeps its width from 1.0x to 99.9x, so the entries after it
      stay put while zooming. */
   body.canvas-first #footer-zoom {

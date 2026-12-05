@@ -200,6 +200,12 @@
           "default": false,
           "description": "Render pixel labels while panning/dragging."
         },
+        "cursor_readout": {
+          "type": "string",
+          "enum": ["short", "full", "off"],
+          "default": "short",
+          "description": "The box beside the mouse on the image: short (the pixel's position, value and d, and an XDS reflection's I/sigma), full (everything the status bar shows, the reflection's hkl, share and centre frame too) or off (no box; the status bar still shows it all). Also set in Settings -> Viewer."
+        },
         "detector_control": {
           "type": "boolean",
           "default": false,
@@ -278,6 +284,7 @@
       "frame_cache_mb": 256,
       "pixel_label_format": "auto",
       "pixel_label_show_during_drag": false,
+      "cursor_readout": "short",
       "language": "en",
       "detector_control": false,
       "pixel_mask": false,

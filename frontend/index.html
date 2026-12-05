@@ -379,6 +379,7 @@
                 <span class="viewer-footer-pill viewer-footer-inpainted" id="footer-flatfielded" hidden data-i18n="flatfield.footer" data-i18n-title="flatfield.footer_title" title="Every image is divided by the flat">Flatfielded</span>
                 <span class="viewer-footer-pill viewer-footer-inpainted" id="footer-inpainted" hidden data-i18n="inpaint.footer" data-i18n-title="inpaint.footer_title" title="Gaps and defective pixels are filled from their neighbours">Inpainted</span>
                 <span class="viewer-footer-pill viewer-footer-cursor" id="footer-cursor" hidden></span>
+                <span class="viewer-footer-pill viewer-footer-reflection" id="footer-reflection" hidden></span>
               </div>
               <div class="viewer-footer-side">
                 <div class="backend-badge" id="backend-badge" role="status" aria-live="polite" aria-hidden="true" data-i18n="backend.server.online">SERVER</div>
@@ -2370,6 +2371,10 @@
                   <option value="integer" data-i18n="settings.viewer.pixel_label_format.integer">Integer</option>
                   <option value="scientific" data-i18n="settings.viewer.pixel_label_format.scientific">Scientific</option>
                 </select>
+              </label>
+              <label class="field" data-i18n-title="settings.viewer.cursor_readout_title" title="The box beside the mouse on the image. Short: the pixel, and an XDS reflection's I/σ. Full: everything the status bar shows. Off: no box. The status bar always shows all of it.">
+                <span data-i18n="settings.viewer.cursor_readout">Readout beside the cursor</span>
+                <select id="settings-cursor-readout"><option value="short" data-i18n="settings.viewer.cursor_readout.short">Short</option><option value="full" data-i18n="settings.viewer.cursor_readout.full">Full</option><option value="off" data-i18n="settings.viewer.cursor_readout.off">Off</option></select>
               </label>
               <label class="checkbox settings-check">
                 <input id="settings-pixel-label-drag" type="checkbox" />

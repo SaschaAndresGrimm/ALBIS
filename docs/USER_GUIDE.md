@@ -386,6 +386,15 @@ prints the pixel values once the lens makes them big enough to read (with
 each cell once you are zoomed in far enough to read them. How far, how many,
 and their format are in **Settings → Viewer**.
 
+**Cursor readout.** The status bar at the bottom shows the pixel under the
+mouse: its position, value and, with a geometry, its resolution **d**; over an
+[XDS reflection](#xds-results), the reflection follows as an entry of its own.
+A small box beside the mouse shows the same for a glance, kept short so it does
+not cover the pixels around the one you point at. **Settings → Viewer →
+Readout beside the cursor** chooses what the box shows: **Short** (the pixel,
+and a reflection's I/σ), **Full** (everything the status bar shows) or **Off**
+(no box; the status bar still has it all).
+
 **Masks.** At the end of the **Histogram** section, next to the colour map.
 When the data carries a pixel mask, **Apply mask** hides module gaps
 and defective pixels so they do not distort what you see or the statistics you
@@ -697,9 +706,11 @@ is faint by its share and can still be the brightest spot); **All** labels
 them at any zoom;
 **Off** labels nothing, for a clean picture. Where labels would overlap, the
 strong reflections keep theirs. Unless labels are off, the reflection under
-the pointer is labelled at any zoom, on the side away from the cursor readout,
-and the readout adds its hkl, I/σ, its share of the frame and the frame it is
-centred on. A click on it pins it: it stays marked, and the line under the
+the pointer is labelled at any zoom, on the side away from the cursor readout.
+The status bar then gives its hkl, I/σ, its share of the frame and the frame it
+is centred on, as an entry of its own after the pixel's; the box beside the
+mouse adds only its I/σ (see [Cursor readout](#make-the-image-readable)), and
+opens on the side with fewer reflections, so it does not cover the neighbours. A click on it pins it: it stays marked, and the line under the
 controls gives its I, σ, I/σ, d, the frame it is centred on and the share on
 this one. Click elsewhere to let it go. With **Sum** on, the counts and shares
 are for all the summed frames and say *in view*.

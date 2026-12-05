@@ -14,8 +14,8 @@ describe("the status bar", () => {
   const doc = new DOMParser().parseFromString(html, "text/html");
   const ids = [...doc.querySelectorAll(".viewer-footer-main > *")].map((element) => element.id);
 
-  it("puts the cursor readout last, after the flags that stay", () => {
-    expect(ids[ids.length - 1]).toBe("footer-cursor");
+  it("puts the cursor readout last, the pixel then the XDS reflection, after the flags that stay", () => {
+    expect(ids.slice(-2)).toEqual(["footer-cursor", "footer-reflection"]);
     for (const flag of ["footer-frame-sum", "footer-flatfielded", "footer-inpainted"]) {
       expect(ids.indexOf(flag)).toBeLessThan(ids.indexOf("footer-cursor"));
     }

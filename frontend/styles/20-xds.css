@@ -11,6 +11,9 @@
   --xds-medium: rgba(150, 168, 255, 0.95);
   --xds-weak: rgba(196, 198, 210, 0.8);
   --xds-mark-bg: #141518;
+  /* XDS text on the interface (the status bar's reflection entry): the
+     strong markers' teal, darker on a light bar to keep its contrast. */
+  --xds-text: rgba(0, 214, 186, 0.95);
 }
 
 :root[data-theme="light"] {
@@ -18,6 +21,7 @@
   --xds-medium: rgba(150, 168, 255, 0.95);
   --xds-weak: rgba(196, 198, 210, 0.8);
   --xds-mark-bg: #141518;
+  --xds-text: rgba(0, 118, 103, 1);
 }
 
 /* Elements this section shows and hides with `hidden` keep their display:

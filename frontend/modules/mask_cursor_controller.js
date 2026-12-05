@@ -18,6 +18,7 @@ export function createMaskCursorController({
     canvasShell,
     cursorOverlay,
     footerCursorEl,
+    footerReflectionEl,
     histTooltip,
     maskToggle,
     maskSaturatedToggle,
@@ -369,32 +370,63 @@ export function createMaskCursorController({
   // mouse that has not moved.
   let cursorAt = null;
 
-  function showCursorOverlay(text, clientX, clientY) {
-    // The status strip carries the same readout, where it never covers the
-    // pixels next to the cursor and can be read while the mouse moves on.
+  /**
+   * The readout, in two places with two jobs. The status strip has all of
+   * it: the pixel, and an XDS reflection under the cursor as an entry of its
+   * own. The box beside the cursor is for a glance (Settings -> Viewer ->
+   * Readout beside the cursor): "short", the pixel and a reflection's I/σ --
+   * the label on the image names the reflection already; "full", what the
+   * strip says; "off", no box. It used to repeat the strip's whole line, about
+   * 650 px wide, over the spots next to the one pointed at.
+   */
+  function showCursorOverlay(text, reflection, clientX, clientY) {
     if (footerCursorEl) {
       footerCursorEl.textContent = text;
       footerCursorEl.hidden = false;
     }
+    if (footerReflectionEl) {
+      footerReflectionEl.textContent = reflection?.full || "";
+      footerReflectionEl.hidden = !reflection;
+    }
+    const mode = state.cursorReadout || "short";
     if (!cursorOverlay || !canvasShell) return;
-    cursorOverlay.textContent = text;
+    if (mode === "off") {
+      hideFloatingReadout();
+      return;
+    }
+    const extra = reflection ? (mode === "full" ? reflection.full : reflection.short) : "";
+    cursorOverlay.textContent = extra ? `${text}  ${extra}` : text;
     cursorOverlay.classList.add("is-visible");
     cursorOverlay.setAttribute("aria-hidden", "false");
-    placeCursorOverlay(clientX, clientY);
+    placeCursorOverlay(clientX, clientY, reflection?.side || "right");
+  }
+
+  function hideFloatingReadout() {
+    if (!cursorOverlay) return;
+    cursorOverlay.classList.remove("is-visible");
+    cursorOverlay.setAttribute("aria-hidden", "true");
   }
 
   /** Place the readout again for the lens as it is now, if it shows. */
   function repositionCursorOverlay() {
     if (!cursorOverlay?.classList.contains("is-visible") || !cursorAt) return;
-    placeCursorOverlay(cursorAt.clientX, cursorAt.clientY);
+    placeCursorOverlay(cursorAt.clientX, cursorAt.clientY, cursorAt.side);
   }
 
-  function placeCursorOverlay(clientX, clientY) {
-    cursorAt = { clientX, clientY };
+  /**
+   * Below and to the `side` of the cursor: right, unless an XDS reflection is
+   * pointed at and fewer of its neighbours lie to the left, so the box does
+   * not cover the spots one is comparing it with.
+   */
+  function placeCursorOverlay(clientX, clientY, side = "right") {
+    cursorAt = { clientX, clientY, side };
     const shellRect = canvasShell.getBoundingClientRect();
     // Beside the magnifier's lens when it shows, not under it.
     const offset = 12 + (getCursorClearance?.() || 0);
-    let left = clientX - shellRect.left + offset;
+    let left =
+      side === "left"
+        ? clientX - shellRect.left - offset - cursorOverlay.offsetWidth
+        : clientX - shellRect.left + offset;
     let top = clientY - shellRect.top + offset;
     const maxLeft = shellRect.width - cursorOverlay.offsetWidth - 6;
     const maxTop = shellRect.height - cursorOverlay.offsetHeight - 6;
@@ -406,9 +438,8 @@ export function createMaskCursorController({
 
   function hideCursorOverlay() {
     if (footerCursorEl) footerCursorEl.hidden = true;
-    if (!cursorOverlay) return;
-    cursorOverlay.classList.remove("is-visible");
-    cursorOverlay.setAttribute("aria-hidden", "true");
+    if (footerReflectionEl) footerReflectionEl.hidden = true;
+    hideFloatingReadout();
   }
 
   function updateCursorOverlay(event) {
@@ -483,7 +514,9 @@ export function createMaskCursorController({
       value: labelValue,
       resolutionText,
     }) + (getCursorNote(idx) || "");
-    showCursorOverlay(label, event.clientX, event.clientY);
+    // An XDS reflection under the cursor: { full, short, side }, or null.
+    const reflection = core?.xds?.cursorReflection?.(idx) || null;
+    showCursorOverlay(label, reflection, event.clientX, event.clientY);
   }
 
   async function fetchSimplonMask() {

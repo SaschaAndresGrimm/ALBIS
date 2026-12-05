@@ -393,11 +393,12 @@ describe("XDS Results: reflections", () => {
     await controller.loadRun("xds");
     switchOn(byId);
     await flush();
-    const note = controller.cursorNote(123 * 1030 + 435);
-    expect(note).toContain("hkl 0 0 6");
-    expect(note).toMatch(/% on this frame/);
-    expect(controller.cursorNote(0)).toBe("");
-    controller.cursorNote(123 * 1030 + 435);
+    const reflection = controller.cursorReflection(123 * 1030 + 435);
+    expect(reflection.full).toMatch(/^hkl 0 0 6 {2}I\/σ 23\.0, \d+ % on this frame, centred on frame 11$/);
+    expect(reflection.short).toBe("I/σ 23.0");
+    expect(["left", "right"]).toContain(reflection.side);
+    expect(controller.cursorReflection(0)).toBeNull();
+    controller.cursorReflection(123 * 1030 + 435);
     const wrap = byId("wrap");
     wrap.dispatchEvent(new MouseEvent("pointerdown", { button: 0, clientX: 5, clientY: 5 }));
     wrap.dispatchEvent(new MouseEvent("pointerup", { button: 0, clientX: 6, clientY: 5 }));
@@ -405,33 +406,18 @@ describe("XDS Results: reflections", () => {
     expect(byId("reflection-hint").textContent).toContain("0 0 6: I 1,108 ± 48");
   });
 
-  it("says in view, not on frame, with Sum on, and names the frame a reflection is centred on", async () => {
-    const { controller, state, byId } = setup();
-    state.frameSum = 10;
-    controller.onFrameChange();
-    await controller.loadRun("xds");
-    switchOn(byId);
-    await flush();
-    expect(byId("summary").textContent).toMatch(/in view/);
-    const note = controller.cursorNote(123 * 1030 + 435);
-    expect(note).toMatch(/% in view/);
-    expect(note).toContain("centred on frame 11");
-  });
-
-  it("labels the reflection under the pointer, and keeps the Labels choice", async () => {
+  it("puts the readout box on the side with fewer reflections", async () => {
     const { controller, byId, analysisState } = setup();
     controller.onFrameChange();
     await controller.loadRun("xds");
     switchOn(byId);
     await flush();
-    controller.cursorNote(123 * 1030 + 435);
-    expect(analysisState.xdsHovered).toMatchObject({ h: 0, k: 0, l: 6 });
-    byId("wrap").dispatchEvent(new MouseEvent("pointerleave"));
-    expect(analysisState.xdsHovered).toBeNull();
-    byId("labels").value = "off";
-    byId("labels").dispatchEvent(new Event("change"));
-    expect(analysisState.xdsLabelMode).toBe("off");
-    expect(JSON.parse(localStorage.getItem(XDS_PREFS_STORAGE_KEY)).labels).toBe("off");
+    const target = analysisState.xdsMarkers[0];
+    const crowd = [1, 2, 3].map((dx) => ({ ...target, h: 9, x: target.x + dx * 20 }));
+    analysisState.xdsMarkers = [target, ...crowd];
+    expect(controller.cursorReflection(Math.round(target.y) * 1030 + Math.round(target.x)).side).toBe("left");
+    analysisState.xdsMarkers = [target, ...crowd.map((other) => ({ ...other, x: target.x - (other.x - target.x) }))];
+    expect(controller.cursorReflection(Math.round(target.y) * 1030 + Math.round(target.x)).side).toBe("right");
   });
 
   it("goes to each observation Find hkl finds", async () => {

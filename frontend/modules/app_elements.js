@@ -105,6 +105,7 @@ export function queryAppElements(doc = document) {
 
     cursorOverlay: byId("cursor-overlay"),
     footerCursorEl: byId("footer-cursor"),
+    footerReflectionEl: byId("footer-reflection"),
 
     pixelLabelToggle: byId("pixel-label-toggle"),
 
@@ -528,6 +529,7 @@ export function queryAppElements(doc = document) {
     settingsPixelLabelMax: byId("settings-pixel-label-max"),
     settingsFrameCache: byId("settings-frame-cache"),
     settingsPixelLabelFormat: byId("settings-pixel-label-format"),
+    settingsCursorReadout: byId("settings-cursor-readout"),
     settingsTheme: byId("settings-theme"),
     settingsPixelLabelDrag: byId("settings-pixel-label-drag"),
     settingsDataRoot: byId("settings-data-root"),

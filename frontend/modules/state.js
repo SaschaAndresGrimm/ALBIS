@@ -128,6 +128,7 @@ function createUiPreferencesState() {
     pixelLabelMaxLabels: 4000,
     frameCacheMb: 256,
     pixelLabelFormat: "auto",
+    cursorReadout: "short",
     pixelLabelShowDuringDrag: false,
     // Docked beside the image (styles/19-workspace.css), not over it: 640 left
     // a 1024px window 384px of image.
