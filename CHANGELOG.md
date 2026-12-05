@@ -1395,10 +1395,7 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 - A cached listing is dropped after an upload. The upload flow asks for the file list to find the file it just wrote, and a root scan taken a moment earlier did not contain it.
 
-### Documentation
-
 - The configuration file ALBIS writes on a first packaged run failed validation against the schema ALBIS ships for validating it: `launcher.startup_health_timeout_sec` was in `DEFAULT_CONFIG`, in no schema and in no document, and `additionalProperties` is `false`. The schema also documented a `startup_timeout_sec` default of `5.0` that the code has never used — it is `10.0`, as were the example config and the guide wrong about it. The check that fails when a `ui` key is undocumented now covers every section, and a second one compares the schema's keys and defaults against the code, so this class of drift cannot ship again.
-
 
 ## [0.12.0] - 2026-08-21
 
@@ -1422,8 +1419,6 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 - The Python packaging metadata called ALBIS `Development Status :: 5 - Production/Stable` while the version was `0.11.0`; it now says `4 - Beta`, matching the version and the security policy.
 
-### Documentation
-
 - ALBIS now states what it sends over a network (`docs/NETWORK_AND_PRIVACY.md`), because it was not saying so anywhere a user or a facility's IT group would look. There is no telemetry and never was — but the interface asks GitHub for the latest release at every startup, and the only trace of that in any document was one line of comment in the example configuration. The new document names the exact URL, what the request contains (the running version, in the `User-Agent`, and nothing else), how often it happens, what happens when it fails, and how to switch it off. It also says plainly where image data, paths and logs stay, and separates the traffic ALBIS starts by itself from the SIMPLON and JUNGFRAUJOCH addresses the user typed. Summarised in the README, the User Guide, and the built-in help (F1).
 
 - The Settings Reference documented six of the eight `ui` configuration keys. The two missing were `language` and `auto_check_updates` — the second being the off switch for the only outbound request ALBIS makes, which meant the setting existed, shipped enabled, and was undocumented. A test now fails when a `ui` key has no entry.
@@ -1433,21 +1428,6 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Troubleshooting covers the two things the footer now surfaces: what the reload prompt means, and that the **Versions** button copies the exact build to quote in a report.
 
 ## [0.11.0] - 2026-08-21
-
-### Documentation
-
-- There is a **User Guide** (`docs/USER_GUIDE.md`), organised by task rather than by where the buttons are: opening data, moving through a series, making the image readable, measuring a region, resolution rings and reflections, following a running experiment, combining a series, exporting, comparing two views, and working from another machine. Until now the documentation went from an install page straight to a configuration and API reference, with nothing covering the work itself. Linked from the README and the built-in help.
-
-- MYTHEN(2) acquisitions are documented. Support has shipped for some time — a dedicated reader, its own error handling, its own tests — but no document a user reads mentioned it, so nobody with a strip detector could discover it. The README, the format list and the in-app help now cover opening an acquisition through its `.cfg`.
-
-- The built-in help (F1) lists the keyboard shortcuts. The app advertises twelve in its own menus and the help described two, so the command palette, dataset conversion and animation export were reachable only by chance.
-
-- The built-in help stopped describing a dialog that no longer exists: it named settings groups from before Settings was regrouped into tabs, and pointed at the README for API details that live in the Power User Guide. Both are corrected, and the guide is now linked from the help.
-
-- Troubleshooting covers what actually goes wrong: a file that will not open yet, the `403` you get behind a reverse proxy before setting an allowed host, settings that appear to have reset because the config could not be read, and the first-launch warning on Windows.
-
-- The README no longer implies 1.0 has shipped, and its highlights list mentions exports, remote performance and the thirteen-language interface.
-
 
 ### Security
 
@@ -1470,6 +1450,18 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Stepping through frames is markedly faster on large detectors. Every frame recomputed whole-image statistics, and the median was found by copying every pixel into a fresh array and selecting through it twice — on a 4M detector that was 150 ms and 114 MB of garbage per frame, on a 16M detector 560 ms and 431 MB, and it ran on every arrow-key press, not just during playback. Detector data is integer, so the median now comes from a counting pass over reused buffers, exact as before; the two per-pixel objects the loop allocated are gone; and auto-contrast no longer makes a scan for a saturation value the caller already knows, nor takes a logarithm per pixel to find extremes it can get by transforming the two endpoints. Measured on frames with overflow pixels and the mask on, whole-image statistics drop from 150 ms to 47 ms on a 4M detector and 560 ms to 181 ms on a 16M one, with the total per-frame cost roughly halved. Every value is unchanged.
 
 - Docker images no longer allow absolute paths. The desktop default stays `true` — on a workstation, whoever browses to an absolute path already owns the machine — but the image listens on `0.0.0.0` with no authentication, where that reasoning does not hold and anything reaching the port could otherwise read the whole container filesystem. The documented setup is unaffected, since it already mounts data at `/app/data`, which is `data.root`; several mounts side by side there work fine. Set `data.allow_abs_paths` back to `true` in a mounted config if you deliberately want paths outside it.
+
+- There is a **User Guide** (`docs/USER_GUIDE.md`), organised by task rather than by where the buttons are: opening data, moving through a series, making the image readable, measuring a region, resolution rings and reflections, following a running experiment, combining a series, exporting, comparing two views, and working from another machine. Until now the documentation went from an install page straight to a configuration and API reference, with nothing covering the work itself. Linked from the README and the built-in help.
+
+- MYTHEN(2) acquisitions are documented. Support has shipped for some time — a dedicated reader, its own error handling, its own tests — but no document a user reads mentioned it, so nobody with a strip detector could discover it. The README, the format list and the in-app help now cover opening an acquisition through its `.cfg`.
+
+- The built-in help (F1) lists the keyboard shortcuts. The app advertises twelve in its own menus and the help described two, so the command palette, dataset conversion and animation export were reachable only by chance.
+
+- The built-in help stopped describing a dialog that no longer exists: it named settings groups from before Settings was regrouped into tabs, and pointed at the README for API details that live in the Power User Guide. Both are corrected, and the guide is now linked from the help.
+
+- Troubleshooting covers what actually goes wrong: a file that will not open yet, the `403` you get behind a reverse proxy before setting an allowed host, settings that appear to have reset because the config could not be read, and the first-launch warning on Windows.
+
+- The README no longer implies 1.0 has shipped, and its highlights list mentions exports, remote performance and the thirteen-language interface.
 
 ### Fixed
 
@@ -1543,6 +1535,8 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 ## [0.10.6] - 2026-07-03
 
+Release name: "Browse Like You Mean It." The file-browser polish release: bigger window, click-to-sort columns, editable path, better defaults, and smarter search.
+
 ### Added
 
 - File browser: click a Details-view column header (**Name / Type / Modified / Size**) to sort, click again to flip direction, with a caret indicating order. Adds Size and reverse-Type sorting; the header and the Sort dropdown stay in sync.
@@ -1558,12 +1552,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Series and sort choices are no longer reset when passing through a folder that cannot use them; the control disables and the choice returns on the next compatible folder.
 - Folder-select mode is a true folder picker: the file list and file-only filters step aside so a file can't be picked when a folder is required. The browser focuses the first entry on open for immediate keyboard navigation.
 
-### Notes
-
-- The file-browser polish release: bigger window, click-to-sort columns, editable path, better defaults, and smarter search.
-- This release is called: "Browse Like You Mean It."
-
 ## [0.10.5] - 2026-07-01
+
+Release name: "Now Where Was I?" The file browser gains a memory, series-to-master collapsing, and a real folder picker.
 
 ### Added
 
@@ -1576,12 +1567,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - HDF5 series detection uses a strict `_master.h5` / `_data_NNNNNN.h5` matcher, so ordinary numbered `.h5` files are never grouped by accident; backend and frontend aggregate identically.
 - Housekeeping: bumped `hdf5plugin`, several Python deps, and ESLint via Dependabot.
 
-### Notes
-
-- The file browser gains a memory, series-to-master collapsing, and a real folder picker.
-- This release is called: "Now Where Was I?"
-
 ## [0.10.4] - 2026-07-01
+
+Release name: "Spot On." The Peak Finder release: cleaner spots, sub-pixel centroids, and SNR + resolution right in the table.
 
 ### Added
 
@@ -1597,12 +1585,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 - Peak Finder: a footprint check now rejects lone hot pixels and cosmic-ray spikes (zingers) before they reach the list. Still a single linear full-resolution pass — no downsampling, same speed.
 
-### Notes
-
-- The Peak Finder release: cleaner spots, sub-pixel centroids, and SNR + resolution right in the table.
-- This release is called: "Spot On."
-
 ## [0.10.3] - 2026-06-30
+
+Release name: "Strixel Things." ALBIS `0.10.3` teaches the viewer that pixels aren't always square — DECTRIS POLLUX's elongated "strixels" now display, measure, and integrate with correct physics.
 
 ### Added
 
@@ -1616,12 +1601,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Resolution rings and the per-pixel resolution readout now use the true per-axis physical distance.
 - Added DECTRIS JUNGFRAU and POLLUX (including rectangular "strixel" pixels) to the README compatibility list.
 
-### Notes
-
-- ALBIS `0.10.3` teaches the viewer that pixels aren't always square — DECTRIS POLLUX's elongated "strixels" now display, measure, and integrate with correct physics.
-- This release is called: "Strixel Things."
-
 ## [0.10.2] - 2026-06-28
+
+Release name: "Mind The Gap (Spacing)." ALBIS `0.10.2` teaches the ROI profiles to speak resolution: a d-spacing/Q axis, auto-labeled peaks, and one-click beam centering.
 
 ### Added
 
@@ -1630,12 +1612,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Added a d (Å) ↔ Q (1/nm) unit toggle in the profile plot's settings menu (default d, with Q = 2π/d). The choice drives both the axis ticks and the peak labels; Q yields evenly spaced ticks since it is linear in reciprocal space.
 - Added a "Center on beam" button for circle/annulus ROIs that snaps the ROI center onto the beam center, making the radial profile's resolution axis exact.
 
-### Notes
-
-- ALBIS `0.10.2` teaches the ROI profiles to speak resolution: a d-spacing/Q axis, auto-labeled peaks, and one-click beam centering.
-- This release is called: "Mind The Gap (Spacing)."
-
 ## [0.10.1] - 2026-06-28
+
+Release name: "Mind Your Manners (And Your Keyboard)." ALBIS `0.10.1` is the accessibility and polish release: drive the menus from the keyboard, full screen-reader semantics, localized error messages, request timeouts, and third-party license attribution for the MIT release.
 
 ### Added
 
@@ -1656,12 +1635,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Resolution-ring label collision avoidance now nudges crowded labels along the ring tangent (biased upward, away from the beamstop) instead of outward along the radius, so a label no longer flies past adjacent rings and stays attached to its own ring.
 - Fixed a latent bug where a timed-out binary image/frame load was silently swallowed by the AbortError check, leaving the loading spinner up indefinitely.
 
-### Notes
-
-- ALBIS `0.10.1` is the accessibility and polish release: drive the menus from the keyboard, full screen-reader semantics, localized error messages, request timeouts, and third-party license attribution for the MIT release.
-- This release is called: "Mind Your Manners (And Your Keyboard)."
-
 ## [0.10.0] - 2026-06-27
+
+Release name: "Grab It And Drag It." ALBIS `0.10.0` is the direct-manipulation release: grab the rings, drag the beam center, lock your geometry against live frames, and export the whole series as a GIF.
 
 ### Added
 
@@ -1682,12 +1658,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Fixed the update check in packaged builds by verifying TLS against the bundled certifi CA bundle.
 - Capped the default ROI Line/Annulus/Circle projection plot height (120px) so it matches the box and histogram plots instead of stretching to fill the side panel.
 
-### Notes
-
-- ALBIS `0.10.0` is the direct-manipulation release: grab the rings, drag the beam center, lock your geometry against live frames, and export the whole series as a GIF.
-- This release is called: "Grab It And Drag It."
-
 ## [0.9.15] - 2026-06-24
+
+Release name: "The App Finally Talks Back." ALBIS `0.9.15` is the polish-and-feedback release: the app now talks back, Save As can actually pick a folder, and the menus stopped doing the same job twice.
 
 ### Added
 
@@ -1707,12 +1680,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Fixed the misleading Save As path field: browser downloads always discarded the typed directory, so Save As now opens a real native save dialog where the chosen folder is honored.
 - Fixed a backend type annotation (`logger: any` -> `Any`) and added tooltips explaining when the mask toggles are disabled.
 
-### Notes
-
-- ALBIS `0.9.15` is the polish-and-feedback release: the app now talks back, Save As can actually pick a folder, and the menus stopped doing the same job twice.
-- This release is called: "The App Finally Talks Back."
-
 ## [0.9.14] - 2026-06-04
+
+Release names: "Happy Birthday, Tilman." and "The Windows Finally Talk To Each Other." ALBIS `0.9.14` is the long-requested window synchronization release: open two viewers, link them, and stop manually chasing the same detector pixel twice.
 
 ### Added
 
@@ -1727,13 +1697,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Fixed zoomed-out linked views so synchronized image centers preserve the same image-space location even when the rendered image is smaller than the viewport.
 - Fixed Windows release signing so unsigned Windows builds correctly skip the signing step when no Windows signing secrets are configured.
 
-### Notes
-
-- ALBIS `0.9.14` is the long-requested window synchronization release: open two viewers, link them, and stop manually chasing the same detector pixel twice.
-- This release is called: "Happy Birthday, Tilman."
-- This release is also called: "The Windows Finally Talk To Each Other."
-
 ## [0.9.13] - 2026-06-04
+
+Release names: "Cogs, Logs, and Zero Floors." and "Histogram, but Make It Behave." ALBIS `0.9.13` is the ROI plot tune-up: histograms get sane floors, plots get their own settings, and axis limits finally sit where the user can reach them.
 
 ### Added
 
@@ -1755,13 +1721,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Fixed release input verification so optional Windows/macOS signing configurations only fail when partially configured.
 - Fixed dev npm audit findings.
 
-### Notes
-
-- ALBIS `0.9.13` is the ROI plot tune-up: histograms get sane floors, plots get their own settings, and axis limits finally sit where the user can reach them.
-- This release is called: "Cogs, Logs, and Zero Floors."
-- This release is called: "Histogram, but Make It Behave."
-
 ## [0.9.12] - 2026-06-02
+
+Release names: "Mind the Gaps, Export the Frames." and "Header, I Barely Know Her." ALBIS `0.9.12` is the data-export release: datasets go out as TIFF or CBF, detector headers come along for the ride, and gap/bad pixels keep their detector conventions.
 
 ### Added
 
@@ -1782,12 +1744,6 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Handled Dectris/Jungfrau sensor-thickness metadata that reports micrometer values with a meter unit.
 - Fixed the data-export dialog close behavior after opening the first converted output image.
 
-### Notes
-
-- ALBIS `0.9.12` is the data-export release: datasets go out as TIFF or CBF, detector headers come along for the ride, and gap/bad pixels keep their detector conventions.
-- This release is called: "Mind the Gaps, Export the Frames."
-- This release is called: "Header, I Barely Know Her."
-
 ## [0.9.11] - 2026-05-21
 
 ### Fixed
@@ -1795,6 +1751,8 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Tightened macOS distribution signing so public releases require Developer ID notarization secrets, CI verifies notarized artifacts, and zipped apps are rebuilt after stapling.
 
 ## [0.9.10] - 2026-05-19
+
+Release names: "Drop Responsibly." and "Look, Don't Duplicate." ALBIS `0.9.10` is the "no accidental data cloning" release: drag-and-drop now says what it means, local data stays where it lives, and remote uploads get a proper signpost.
 
 ### Added
 
@@ -1811,26 +1769,18 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 - Fixed macOS picker support for `.cbf.gz` files.
 
-### Notes
-
-- ALBIS `0.9.10` is the "no accidental data cloning" release: drag-and-drop now says what it means, local data stays where it lives, and remote uploads get a proper signpost.
-- This release is called: "Drop Responsibly."
-- This release is called: "Look, Don't Duplicate."
-
 ## [0.9.9] - 2026-04-27
+
+Release names: "No More Top-Edge Tantrums." and "Zoom In, Stay There." ALBIS `0.9.9` is a small but satisfying release: less fighting at the detector edge, less surprise snapping, and more of the image exactly where you want it.
 
 ### Fixed
 
 - Fixed viewport pan bounds so zoomed detector images no longer snap back toward the edge when you try to center the top or side rows.
 - Fixed the high-zoom visibility guard so it keeps only a small sliver of the image reachable instead of forcing a large fraction of the frame to remain on screen.
 
-### Notes
-
-- ALBIS `0.9.9` is a small but satisfying release: less fighting at the detector edge, less surprise snapping, and more of the image exactly where you want it.
-- This release is called: "No More Top-Edge Tantrums."
-- This release is called: "Zoom In, Stay There."
-
 ## [0.9.8] - 2026-04-27
+
+Release names: "Tiny Tweaks, Better Beamtime." and "Logs in-app, ROIs off-road, Firefox less dramatic." This is a test release packed with small quality-of-life improvements and bug fixes.
 
 ### Added
 
@@ -1847,12 +1797,6 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Fixed playback-era UI regressions affecting the peak finder table, watch-folder toggling after returning to file mode, and ROI hover tooltips.
 - Fixed Firefox rendering failures on integer-texture paths by avoiding a WebGL upload mode it rejects.
 
-### Notes
-
-- This is a test release packed with small quality-of-life improvements and bug fixes.
-- This release is called: "Tiny Tweaks, Better Beamtime."
-- This release is called: "Logs in-app, ROIs off-road, Firefox less dramatic."
-
 ## [0.9.7] - 2026-04-09
 
 ### Changed
@@ -1864,17 +1808,16 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 ## [0.9.6] - 2026-04-08
 
+Release names: "Pick Me, Maybe." and "Less fallback browser, more actual file picker."
+
 ### Fixed
 
 - Fixed Windows native file picking in packaged builds by switching the local picker path from Tk to a PowerShell/WinForms dialog that does not fail in FastAPI worker threads.
 - Fixed repeated Open File clicks from launching overlapping picker requests while the first picker is still active.
 
-### Notes
-
-- This release is called: "Pick Me, Maybe."
-- This release is called: "Less fallback browser, more actual file picker."
-
 ## [0.9.5] - 2026-04-08
+
+Release names: "Pause, Breathe, Keep Scrolling." and "Same live stream, fewer mysteries, zero dead buttons."
 
 ### Added
 
@@ -1894,12 +1837,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Fixed summed-output frame status handling and root scan cache warm-start behavior.
 - Fixed the release checklist coverage command so the documented pytest invocation matches the enforced CI gate.
 
-### Notes
-
-- This release is called: "Pause, Breathe, Keep Scrolling."
-- This release is called: "Same live stream, fewer mysteries, zero dead buttons."
-
 ## [0.9.4] - 2026-03-26
+
+Release names: "No More Ghost Writes." and "Start Fast, Fail Loud, Keep Your Data."
 
 ### Changed
 
@@ -1915,12 +1855,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - HDF5 linked-stack traversal now logs skipped nodes and broken links instead of swallowing those failures invisibly.
 - Logging fallback no longer crashes startup if its temporary-directory fallback cannot be created.
 
-### Notes
-
-- This release is called: "No More Ghost Writes."
-- This release is called: "Start Fast, Fail Loud, Keep Your Data."
-
 ## [0.9.3] - 2026-03-25
+
+Release names: "Check Yourself Before You Tag Yourself." and "Fresh deps, tidy labels, and a slightly smug updater."
 
 ### Added
 
@@ -1936,12 +1873,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 - Manual update checks now fall back cleanly when GitHub release metadata is missing, invalid, or times out.
 
-### Notes
-
-- This release is called: "Check Yourself Before You Tag Yourself."
-- This release is called: "Fresh deps, tidy labels, and a slightly smug updater."
-
 ## [0.9.2] - 2026-03-25
+
+Release names: "Sharper labels, steadier rings." and "Now with fewer overlapping numbers and fewer reasons to squint."
 
 ### Added
 
@@ -1960,12 +1894,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Fixed ROI plot redraw behavior after panel resizes.
 - Fixed export overlay and autoload regression handling.
 
-### Notes
-
-- This release is called: "Sharper labels, steadier rings."
-- This release is called: "Now with fewer overlapping numbers and fewer reasons to squint."
-
 ## [0.9.1] - 2026-03-19
+
+Release names: "Bent detector, straight rings." and "Curved hardware, less curved release math."
 
 ### Added
 
@@ -1991,12 +1922,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 - Security reporting now points to GitHub private vulnerability reporting instead of public issues, with supported-version and response-target guidance.
 
-### Notes
-
-- This release is called: "Bent detector, straight rings."
-- This release is called: "Curved hardware, less curved release math."
-
 ## [0.9.0] - 2026-03-13
+
+Release names: "Icons aligned, translations sharpened." and "From workflow dry-run to release-ready."
 
 ### Added
 
@@ -2012,12 +1940,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 - macOS x64 release packaging now retries DMG creation when `hdiutil` hits a transient `Resource busy` failure on GitHub runners.
 
-### Notes
-
-- This release is called: "Icons aligned, translations sharpened."
-- This release is called: "From workflow dry-run to release-ready."
-
 ## [0.8.17] - 2026-03-13
+
+Release names: "One beamline, thirteen tongues." and "Kia ora, Grüezi, bonjour, and please mind the diffraction peaks."
 
 ### Added
 
@@ -2035,12 +1960,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Language switching now refreshes playback controls, splash-screen status text, and dynamic file/dataset placeholders immediately.
 - Added locale integrity coverage for key parity, placeholder-token parity, and expanded alias normalization across all shipped locales.
 
-### Notes
-
-- This release is called: "One beamline, thirteen tongues."
-- This release is called: "Kia ora, Grüezi, bonjour, and please mind the diffraction peaks."
-
 ## [0.8.16] - 2026-03-13
+
+Release names: "Konnichiwa, Ni Hao, and welcome to ALBIS." and "One viewer, three languages, zero passport control."
 
 ### Added
 
@@ -2053,12 +1975,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Locale test fixture path resolution is now CI-safe across environments.
 - Locale-specific CJK font fallback order now prefers Japanese glyph forms under `ja`.
 
-### Notes
-
-- This release is called: "Konnichiwa, Ni Hao, and welcome to ALBIS."
-- This release is called: "One viewer, three languages, zero passport control."
-
 ## [0.8.15] - 2026-03-12
+
+Release names: "Now scanning, still shipping." and "Red gate, green build."
 
 ### Fixed
 
@@ -2066,24 +1985,18 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Trivy release gate now ignores unfixed vulnerabilities while still failing on fixable `HIGH/CRITICAL` findings.
 - Docker image build now upgrades `setuptools`, `wheel`, and `jaraco.context` to patched versions required by the Trivy gate.
 
-### Notes
-
-- This release is called: "Now scanning, still shipping."
-- This release is called: "Red gate, green build."
-
 ## [0.8.14] - 2026-03-12
+
+Release names: "Scan me maybe." and "No more tripping before the Trivy starts."
 
 ### Fixed
 
 - Docker release publishing no longer fails in the Trivy setup phase due to stale Trivy binary resolution.
 - Updated Docker publish scanning to use current `aquasecurity/trivy-action` with `version: latest`.
 
-### Notes
-
-- This release is called: "Scan me maybe."
-- This release is called: "No more tripping before the Trivy starts."
-
 ## [0.8.13] - 2026-03-12
+
+Release names: "Drop it like it's docked." and "Read-only mount, write-capable mood."
 
 ### Fixed
 
@@ -2091,12 +2004,9 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Upload handling now falls back to a writable container temp path (`/tmp/albis-uploads`) when `/app/data` cannot be written.
 - Added regression coverage for read-only upload targets to prevent future Docker regressions.
 
-### Notes
-
-- This release is called: "Drop it like it's docked."
-- This release is called: "Read-only mount, write-capable mood."
-
 ## [0.8.12] - 2026-03-12
+
+Release names: "Container? Consider it contained." and "From 'it builds on my machine' to 'it builds in every machine-shaped box.'"
 
 ### Added
 
@@ -2117,11 +2027,6 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 - Docker image startup now runs via `uvicorn backend.app:app`, fixing package import issues in containers.
 - Docker build dependencies now include native compiler toolchain support required for `dectris-compression` builds on ARM.
-
-### Notes
-
-- This release is called: "Container? Consider it contained."
-- This release is called: "From 'it builds on my machine' to 'it builds in every machine-shaped box.'"
 
 ## [0.8.11] - 2026-03-12
 
@@ -2163,6 +2068,8 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 
 ## [0.8.9] - 2026-03-09
 
+Release names: "No more scavenger hunts for missing runtime files." and "Now with fewer mysteries and more binaries."
+
 ### Added
 
 - Linux release assets now include `install_linux_appimage.sh` and `uninstall_linux.sh` so AppImage distribution is self-contained.
@@ -2176,11 +2083,6 @@ Tagged but not published: the macOS x64 build failed to staple its notarization 
 - Distribution variants now ship as architecture-explicit assets (`linux-x64`, `windows-x64`, `macos-arm64`, `macos-x64`) with stable target naming.
 - Release and artifacts workflows now publish both installer and portable variants per supported OS.
 - Packaging pipeline now includes per-artifact integrity checks, cross-platform packaged-binary smoke tests, and optional signing/notarization hooks.
-
-### Notes
-
-- This release is called: "No more scavenger hunts for missing runtime files."
-- This release is called: "Now with fewer mysteries and more binaries."
 
 ## [0.8.2] - 2026-02-24
 

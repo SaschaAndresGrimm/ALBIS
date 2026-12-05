@@ -73,7 +73,7 @@ sentence a user understands, then the detail:
 - **Only the six standard sections**: `Added`, `Changed`, `Deprecated`,
   `Removed`, `Fixed`, `Security`. A release's name and summary go in
   `release-notes/`, not a `Notes` section (`tests/test_changelog_format.py`
-  checks `[Unreleased]`).
+  checks every version).
 - **Each entry ends with where it came from**: a link to the pull request,
   written `#N`, and to the issue too when there is one. Add it once the pull
   request is open. A change committed straight to `main` links its commit,
