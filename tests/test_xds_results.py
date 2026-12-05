@@ -352,6 +352,34 @@ def test_the_summary_lists_what_is_missing_and_keeps_the_rest(tmp_path: Path) ->
     assert summary["data"]["template"] == "collect_01_00001_??????.h5"
 
 
+def test_a_problem_is_told_in_albis_words_never_the_exception_s(
+    tmp_path: Path, monkeypatch
+) -> None:
+    """An OSError's text names the server's own path, and a parser's can quote
+    the file; the summary went out with both (CodeQL py/stack-trace-exposure)."""
+    folder = _write_run(tmp_path / "run", names=("XDS.INP", "CORRECT.LP"))
+
+    def refuse(path: Path) -> str:
+        raise PermissionError(13, "Permission denied", str(path))
+
+    monkeypatch.setattr(xds_run, "read_text", refuse)
+    summary = xds_run.read_run_summary(folder)
+    messages = {problem["message"] for problem in summary["problems"]}
+    assert messages == {xds_files.UNREADABLE}
+    assert not any(str(tmp_path) in message for message in messages)
+
+
+def test_only_known_messages_are_passed_on() -> None:
+    assert xds_files.user_message(xds_files.XdsFormatError(xds_files.MERGED)) == xds_files.MERGED
+    assert (
+        xds_files.user_message(xds_files.XdsFormatError("/secret/path")) == xds_files.NOT_XDS_LAYOUT
+    )
+    assert xds_files.user_message(ValueError("could not convert string to float: 'abc'")) == (
+        xds_files.NOT_XDS_LAYOUT
+    )
+    assert xds_run.run_message(xds_run.XdsRunError(xds_run.NO_RUN)) == xds_run.NO_RUN
+
+
 def _client(monkeypatch, root: Path, allow_abs_paths: bool = True) -> TestClient:
     from backend import app as app_module
 

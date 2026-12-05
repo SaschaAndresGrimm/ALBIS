@@ -26,7 +26,7 @@ from ..image_formats import _resolve_series_files
 from ..services import xds_run
 from ..services.frame_window import MAX_FRAME_WINDOW, reduce_frames, series_window_files
 from ..services.hdf5_open import HDF5_EXTS
-from ..services.xds_files import XdsFormatError, is_xds_geometry_name
+from ..services.xds_files import XdsFormatError, is_xds_geometry_name, user_message
 from .binary_response_utils import (
     add_optional_header,
     build_binary_headers,
@@ -159,7 +159,7 @@ def _xds_geometry(path: Path) -> dict[str, Any]:
     except FileNotFoundError as exc:
         raise HTTPException(status_code=404, detail="Geometry file not found") from exc
     except (XdsFormatError, OSError) as exc:
-        raise HTTPException(status_code=422, detail=f"{path.name}: {exc}") from exc
+        raise HTTPException(status_code=422, detail=f"{path.name}: {user_message(exc)}") from exc
 
 
 def register_stream_routes(app: FastAPI, deps: StreamRouteDeps) -> None:

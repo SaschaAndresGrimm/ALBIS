@@ -41,7 +41,62 @@ XDS_GEOMETRY_FILES = ("GXPARM.XDS", "XPARM.XDS", "XDS_ASCII.HKL", "XDS.INP")
 
 
 class XdsFormatError(ValueError):
-    """A file that is not what its name says, or a kind this reader does not handle."""
+    """A file that is not what its name says, or a kind this reader does not handle.
+
+    Raised with one of the messages below and nothing else: what reaches a
+    user is chosen from them by `user_message`, never the exception's own
+    text, so no path, value or traceback of the server's can leak through it.
+    """
+
+
+# What can be wrong with an XDS file, as a user is told it.
+NO_DETECTOR = (
+    "The file does not state the detector: NX, NY, QX, QY, ORGX, ORGY and"
+    " DETECTOR_DISTANCE are all needed."
+)
+SEGMENTS = "Detectors of several segments are not supported."
+OLD_XPARM = "Not an XPARM.XDS of XDS 2012 or later (its first line names XPARM.XDS)."
+BAD_XPARM = "XPARM.XDS could not be read: its lines are not laid out as XDS writes them."
+NO_DIRECTION = "A direction in the file has no length."
+NOT_ASCII = "Not an XDS_ASCII.HKL file (no FORMAT=XDS_ASCII header)."
+MERGED = "A merged XDS_ASCII.HKL has no reflection positions to show."
+NO_COLUMNS = "The header of XDS_ASCII.HKL does not list its columns."
+NOT_NUMBERS = "XDS_ASCII.HKL has a record that is not numbers."
+TRUNCATED = "XDS_ASCII.HKL ends in the middle of a record."
+TOO_LARGE = "Too large to be an XDS file."
+NO_GEOMETRY = "Not an XDS file that states a geometry."
+UNREADABLE = "The file could not be read."
+NOT_XDS_LAYOUT = "The file is not laid out as XDS writes it."
+_MESSAGES = (
+    NO_DETECTOR,
+    SEGMENTS,
+    OLD_XPARM,
+    BAD_XPARM,
+    NO_DIRECTION,
+    NOT_ASCII,
+    MERGED,
+    NO_COLUMNS,
+    NOT_NUMBERS,
+    TRUNCATED,
+    TOO_LARGE,
+    NO_GEOMETRY,
+)
+
+
+def user_message(exc: BaseException) -> str:
+    """What to tell a user about a failure to read an XDS file.
+
+    One of the messages above, picked by comparing, so the text sent is
+    ALBIS's own: an OSError's text names the server's path, and a parser's
+    can quote the file. Anything else is one of two plain sentences.
+    """
+    if isinstance(exc, XdsFormatError):
+        for message in _MESSAGES:
+            if exc.args and exc.args[0] == message:
+                return message
+    if isinstance(exc, OSError):
+        return UNREADABLE
+    return NOT_XDS_LAYOUT
 
 
 def is_xds_geometry_name(name: str) -> bool:
@@ -129,10 +184,7 @@ def geometry_from_keywords(keywords: dict[str, list[list[str]]], kind: str) -> d
     orgx, orgy = float_value(keywords, "ORGX"), float_value(keywords, "ORGY")
     distance = float_value(keywords, "DETECTOR_DISTANCE")
     if None in (nx, ny, qx, qy, orgx, orgy, distance):
-        raise XdsFormatError(
-            "The file does not state the detector: NX, NY, QX, QY, ORGX, ORGY and"
-            " DETECTOR_DISTANCE are all needed."
-        )
+        raise XdsFormatError(NO_DETECTOR)
     geometry: dict[str, Any] = {
         "kind": kind,
         "nx": nx,
@@ -157,7 +209,7 @@ def geometry_from_keywords(keywords: dict[str, list[list[str]]], kind: str) -> d
         int_value(keywords, "NUMBER_OF_DETECTOR_SEGMENTS") not in (None, 1)
         or len(keywords.get("SEGMENT", [])) > 1
     ):
-        raise XdsFormatError("Detectors of several segments are not supported.")
+        raise XdsFormatError(SEGMENTS)
     return geometry
 
 
@@ -170,18 +222,16 @@ def parse_xparm(text: str) -> dict[str, Any]:
     """
     lines = [line.split() for line in str(text or "").splitlines() if line.strip()]
     if not lines or lines[0][0].upper() != "XPARM.XDS":
-        raise XdsFormatError(
-            "Not an XPARM.XDS of XDS 2012 or later (its first line names XPARM.XDS)."
-        )
+        raise XdsFormatError(OLD_XPARM)
     try:
         rows = [[float(value) for value in row] for row in lines[1:12]]
         if len(rows) < 11 or [len(row) for row in rows] != [6, 4, 7, 3, 3, 3, 5, 3, 3, 3, 3]:
             raise ValueError("unexpected layout")
     except ValueError as exc:
-        raise XdsFormatError(f"XPARM.XDS could not be read: {exc}.") from exc
+        raise XdsFormatError(BAD_XPARM) from exc
     segments = int(rows[6][0])
     if segments != 1:
-        raise XdsFormatError("Detectors of several segments are not supported.")
+        raise XdsFormatError(SEGMENTS)
     return {
         "kind": "refined",
         "starting_frame": int(rows[0][0]),
@@ -209,7 +259,7 @@ def _unit(vector: Any) -> np.ndarray:
     array = np.asarray(vector, dtype=float)
     norm = float(np.linalg.norm(array))
     if not math.isfinite(norm) or norm <= 0:
-        raise XdsFormatError("A direction in the file has no length.")
+        raise XdsFormatError(NO_DIRECTION)
     return array / norm
 
 
@@ -289,7 +339,7 @@ def split_xds_ascii(text: str) -> tuple[str, str]:
     """The header and the records of XDS_ASCII.HKL."""
     head, marker, body = str(text or "").partition("!END_OF_HEADER")
     if not marker or "FORMAT=XDS_ASCII" not in head:
-        raise XdsFormatError("Not an XDS_ASCII.HKL file (no FORMAT=XDS_ASCII header).")
+        raise XdsFormatError(NOT_ASCII)
     body = body.split("!END_OF_DATA", 1)[0]
     return head + marker, body
 
@@ -303,7 +353,7 @@ def read_xds_ascii(text: str) -> tuple[dict[str, list[list[str]]], dict[str, np.
     head, body = split_xds_ascii(text)
     keywords = parse_keywords(head, header=True)
     if text_value(keywords, "MERGE").upper().startswith("TRUE"):
-        raise XdsFormatError("A merged XDS_ASCII.HKL has no reflection positions to show.")
+        raise XdsFormatError(MERGED)
     width = int_value(keywords, "NUMBER_OF_ITEMS_IN_EACH_DATA_RECORD")
     items = {
         name[len("ITEM_") :]: int_value(keywords, name)
@@ -311,13 +361,13 @@ def read_xds_ascii(text: str) -> tuple[dict[str, list[list[str]]], dict[str, np.
         if name.startswith("ITEM_")
     }
     if not width or any(items.get(name) is None for name in _REQUIRED_ITEMS):
-        raise XdsFormatError("The header of XDS_ASCII.HKL does not list its columns.")
+        raise XdsFormatError(NO_COLUMNS)
     try:
         values = np.array(body.split(), dtype=np.float64)
     except ValueError as exc:
-        raise XdsFormatError("XDS_ASCII.HKL has a record that is not numbers.") from exc
+        raise XdsFormatError(NOT_NUMBERS) from exc
     if values.size % width:
-        raise XdsFormatError("XDS_ASCII.HKL ends in the middle of a record.")
+        raise XdsFormatError(TRUNCATED)
     table = values.reshape(-1, width)
     columns = {
         name: table[:, index - 1]

@@ -49,7 +49,23 @@ _CACHE_SIZE = 2
 
 
 class XdsRunError(Exception):
-    """Something about the run a user can act on: no XDS files in the folder."""
+    """Something about the run a user can act on: no XDS files in the folder.
+
+    Raised with one of the messages below; `run_message` picks the one to
+    send, as xds_files.user_message does for a file.
+    """
+
+
+NO_RUN = "No XDS files in this folder (XDS.INP, XDS_ASCII.HKL, CORRECT.LP …)."
+NO_REFLECTIONS = "This XDS run has no XDS_ASCII.HKL."
+FOLDER_UNREADABLE = "The folder cannot be read."
+
+
+def run_message(exc: BaseException) -> str:
+    for message in (NO_RUN, NO_REFLECTIONS, FOLDER_UNREADABLE):
+        if isinstance(exc, XdsRunError) and exc.args and exc.args[0] == message:
+            return message
+    return xds_files.user_message(exc)
 
 
 def run_folder(path: Path) -> Path:
@@ -63,7 +79,7 @@ def find_run_files(folder: Path) -> dict[str, Path]:
     try:
         entries = list(folder.iterdir())
     except OSError as exc:
-        raise XdsRunError(f"The folder cannot be read: {exc.strerror or exc}.") from exc
+        raise XdsRunError(FOLDER_UNREADABLE) from exc
     for entry in entries:
         name = entry.name.upper()
         if name in wanted and entry.is_file():
@@ -73,7 +89,7 @@ def find_run_files(folder: Path) -> dict[str, Path]:
 
 def read_text(path: Path) -> str:
     if path.stat().st_size > MAX_TEXT_BYTES:
-        raise XdsFormatError(f"{path.name} is too large to be an XDS file.")
+        raise XdsFormatError(xds_files.TOO_LARGE)
     return path.read_text(encoding="latin-1")
 
 
@@ -87,7 +103,7 @@ def read_geometry_file(path: Path) -> dict[str, Any]:
         return xds_files.xds_ascii_geometry(text)
     if name == "XDS.INP":
         return xds_files.xds_inp_geometry(text)
-    raise XdsFormatError(f"{path.name} is not an XDS file that states a geometry.")
+    raise XdsFormatError(xds_files.NO_GEOMETRY)
 
 
 def geometry_payload(path: Path) -> dict[str, Any]:
@@ -180,7 +196,7 @@ def read_run_summary(path: Path) -> dict[str, Any]:
     folder = run_folder(path)
     files = find_run_files(folder)
     if not files:
-        raise XdsRunError("No XDS files in this folder (XDS.INP, XDS_ASCII.HKL, CORRECT.LP …).")
+        raise XdsRunError(NO_RUN)
     problems: list[dict[str, str]] = []
     texts: dict[str, str] = {}
 
@@ -192,7 +208,7 @@ def read_run_summary(path: Path) -> dict[str, Any]:
         try:
             texts[name] = read_text(files[name])
         except (OSError, XdsFormatError) as exc:
-            problems.append({"file": name, "message": str(exc)})
+            problems.append({"file": name, "message": xds_files.user_message(exc)})
             return None
         return texts[name]
 
@@ -203,7 +219,7 @@ def read_run_summary(path: Path) -> dict[str, Any]:
         try:
             result = parse(text)
         except (XdsFormatError, ValueError, IndexError) as exc:
-            problems.append({"file": name, "message": str(exc)})
+            problems.append({"file": name, "message": xds_files.user_message(exc)})
             return None
         if result is None:
             problems.append({"file": name, "message": "Nothing in it could be read."})
@@ -217,7 +233,7 @@ def read_run_summary(path: Path) -> dict[str, Any]:
             geometry = _geometry_summary(name, read_geometry_file(files[name]))
             break
         except (OSError, XdsFormatError) as exc:
-            problems.append({"file": name, "message": str(exc)})
+            problems.append({"file": name, "message": xds_files.user_message(exc)})
 
     reflections = None
     ascii_keywords: dict[str, list[list[str]]] = {}
@@ -232,7 +248,7 @@ def read_run_summary(path: Path) -> dict[str, Any]:
                     xds_files.geometry_from_keywords(ascii_keywords, "refined"),
                 )
         except (OSError, XdsFormatError) as exc:
-            problems.append({"file": "XDS_ASCII.HKL", "message": str(exc)})
+            problems.append({"file": "XDS_ASCII.HKL", "message": xds_files.user_message(exc)})
 
     inp_text = text_of("XDS.INP")
     settings = xds_files.xds_inp_settings(inp_text) if inp_text is not None else {}
@@ -392,7 +408,7 @@ def _answer(
 def _run_table(path: Path) -> dict[str, Any]:
     files = find_run_files(run_folder(path))
     if "XDS_ASCII.HKL" not in files:
-        raise XdsRunError("This XDS run has no XDS_ASCII.HKL.")
+        raise XdsRunError(NO_REFLECTIONS)
     return reflection_table(files["XDS_ASCII.HKL"])
 
 

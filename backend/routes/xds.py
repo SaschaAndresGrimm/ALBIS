@@ -17,7 +17,7 @@ from fastapi import FastAPI, HTTPException, Query
 from ..api_models import XdsReflectionsResponse, XdsRunResponse
 from ..services import xds_run
 from ..services.log_safety import sanitize_log_value
-from ..services.xds_files import XdsFormatError
+from ..services.xds_files import XdsFormatError, user_message
 
 
 @dataclass(frozen=True)
@@ -38,9 +38,9 @@ def register_xds_routes(app: FastAPI, deps: XdsRouteDeps) -> None:
         try:
             return read(resolved)
         except xds_run.XdsRunError as exc:
-            raise HTTPException(status_code=404, detail=str(exc)) from exc
+            raise HTTPException(status_code=404, detail=xds_run.run_message(exc)) from exc
         except XdsFormatError as exc:
-            raise HTTPException(status_code=422, detail=str(exc)) from exc
+            raise HTTPException(status_code=422, detail=user_message(exc)) from exc
         except OSError as exc:
             deps.logger.warning("XDS: cannot read %s: %s", sanitize_log_value(str(resolved)), exc)
             raise HTTPException(status_code=500, detail="The XDS files cannot be read.") from exc
