@@ -44,6 +44,7 @@ import {
   isRetryableFailure,
   isStartConflict,
   isStartRefusal,
+  normalizeApplyStatus,
   normalizeDownloadStatus,
 } from "./update_download_utils.js";
 
@@ -204,15 +205,6 @@ export function createUpdateCheckController({
       apply_supported: Boolean(payload?.apply_supported),
       reveal_supported: Boolean(payload?.reveal_supported),
       handoff_supported: Boolean(payload?.handoff_supported),
-    };
-  }
-
-  function normalizeApplyStatus(payload) {
-    const status = String(payload?.status || "idle");
-    return {
-      status: ["idle", "applying", "applied", "failed"].includes(status) ? status : "idle",
-      message: String(payload?.message || ""),
-      refusal: String(payload?.refusal || ""),
     };
   }
 
@@ -720,7 +712,12 @@ export function createUpdateCheckController({
   }
 
   async function applyUpdate() {
-    if (!canApply()) return;
+    // Something may have started since the button was drawn: redraw, so the
+    // button and its note say why instead of a click doing nothing.
+    if (!canApply()) {
+      render();
+      return;
+    }
     applyStatus = normalizeApplyStatus({ status: "applying" });
     render();
     try {
@@ -830,7 +827,14 @@ export function createUpdateCheckController({
       stoppedText: t(keys.stopped),
       failedText: t("update_check.handoff.failed"),
     });
-    if (stopped) close({ restoreFocus: false });
+    if (stopped) {
+      close({ restoreFocus: false });
+      return;
+    }
+    // Most likely the file was moved or deleted since it was verified: the
+    // backend then stops offering it, and the button changes with it.
+    await refreshDownloadStatus();
+    render();
   }
 
   // Applied on close rather than on the tick, so the box can be unticked

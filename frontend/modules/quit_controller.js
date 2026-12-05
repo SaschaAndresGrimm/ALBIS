@@ -24,6 +24,10 @@ export function createQuitController({ apiBase, state, elements, callbacks }) {
   const { menuItem } = elements;
   const { collectBusyWork = () => [], showConfirmDialog = defaultConfirm, setStatus } = callbacks;
   let stopping = false;
+  // Set while a request is on its way. `stopping` is only set once it has
+  // succeeded, so without this a double click on Quit and Open Disk Image
+  // sent two requests and opened the disk image twice.
+  let sending = false;
 
   function sync() {
     if (menuItem) menuItem.hidden = !state.canQuit;
@@ -67,7 +71,16 @@ export function createQuitController({ apiBase, state, elements, callbacks }) {
   }
 
   async function quit({ endpoint = "quit", stoppedText = "", failedText = "" } = {}) {
-    if (stopping || !state.canQuit) return false;
+    if (stopping || sending || !state.canQuit) return false;
+    sending = true;
+    try {
+      return await stop(endpoint, stoppedText, failedText);
+    } finally {
+      sending = false;
+    }
+  }
+
+  async function stop(endpoint, stoppedText, failedText) {
     // What this tab has running, which the server cannot see.
     const local = collectBusyWork().filter(Boolean);
     if (local.length && !(await confirmBusy(local))) return false;

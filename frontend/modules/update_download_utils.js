@@ -1,6 +1,6 @@
 /**
- * Pure decisions for the update dialog's in-app download: what the backend's
- * status means and what the user may do next. No DOM, no network.
+ * Pure decisions for the update dialog's in-app download and install: what
+ * the backend's status means and what the user may do next. No DOM, no network.
  */
 
 export const RUNNING_DOWNLOAD_STATES = ["downloading", "verifying"];
@@ -23,6 +23,15 @@ export function normalizeDownloadStatus(payload) {
     checksum: String(payload?.checksum || "pending"),
     signature: String(payload?.signature || "pending"),
     message: String(payload?.message || ""),
+  };
+}
+
+export function normalizeApplyStatus(payload) {
+  const status = String(payload?.status || "idle");
+  return {
+    status: ["idle", "applying", "applied", "failed"].includes(status) ? status : "idle",
+    message: String(payload?.message || ""),
+    refusal: String(payload?.refusal || ""),
   };
 }
 

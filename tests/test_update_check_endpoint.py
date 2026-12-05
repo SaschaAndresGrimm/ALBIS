@@ -330,3 +330,36 @@ def test_update_check_endpoint_still_reports_install_kind_when_github_is_unreach
     assert payload["status"] == "unavailable"
     assert payload["install_kind"] == INSTALL_KIND_APPIMAGE
     assert payload["release_url"] == RELEASES_PAGE_URL
+
+
+def test_a_failed_check_is_retried_soon_while_a_good_answer_is_kept(monkeypatch) -> None:
+    """A network blip at startup made every check for five minutes say "unavailable"."""
+    import logging
+
+    from backend.services import update_check as module
+
+    clock = [1000.0]
+    monkeypatch.setattr(module.time, "monotonic", lambda: clock[0])
+    service = module.ReleaseCheckService(current_version="0.9.3", logger=logging.getLogger("test"))
+    answers: list[object] = [TimeoutError("timed out")]
+
+    def _fetch():
+        answer = answers[0]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+    monkeypatch.setattr(service, "_fetch_latest_release", _fetch)
+
+    assert service.check_for_update().status == "unavailable"
+    answers[0] = ReleaseMetadata(version="0.9.4", release_url=RELEASES_PAGE_URL)
+    clock[0] += 10
+    # Still within the short failure window: the cached failure stands.
+    assert service.check_for_update().status == "unavailable"
+    clock[0] += 30
+    assert service.check_for_update().status == "update_available"
+
+    # A good answer is kept for the full TTL, failures behind it or not.
+    answers[0] = TimeoutError("timed out")
+    clock[0] += 30 * 2
+    assert service.check_for_update().status == "update_available"

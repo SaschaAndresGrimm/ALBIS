@@ -269,6 +269,23 @@ describe("applying an update", () => {
     expect(posts.map((entry) => entry.url)).toEqual(["reveal"]);
   });
 
+  it("says why when live work started after the Install button was drawn", async () => {
+    // The click used to return without redrawing: the button still read
+    // Install and did nothing.
+    const blockers = [];
+    const { controller, posts } = await initialize({ blockers });
+    await controller.openAndCheck();
+    const installLabel = action()?.textContent;
+
+    blockers.push("live_watch");
+    action()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(posts.map((entry) => entry.url)).not.toContain("apply");
+    expect(note()?.textContent).toContain("will not install an update while a live watch");
+    expect(action()?.textContent).not.toBe(installLabel);
+  });
+
   it("never offers to install a download it could not verify", async () => {
     const { controller } = await initialize({
       download: readyDownload({ checksum: "unavailable", message: "No checksum list." }),
@@ -449,6 +466,26 @@ describe("quitting so the update can be installed", () => {
 
     expect(quit.quit).toHaveBeenCalled();
     expect(closeModal).not.toHaveBeenCalled();
+  });
+
+  it("asks again what is on disk when the disk image could not be opened", async () => {
+    // Most likely the file was moved or deleted after it was verified; the
+    // button used to keep offering it and failing the same way.
+    const { controller } = await initialize({
+      update: macUpdate(),
+      download: readyDownload({ name: MAC_ASSET }),
+      core: { quit: quitter(false) },
+    });
+    await controller.openAndCheck();
+    const statusReads = () =>
+      global.fetch.mock.calls.filter(([url]) => String(url).endsWith("/update-download/status"))
+        .length;
+    const before = statusReads();
+
+    action()?.click();
+    await vi.advanceTimersByTimeAsync(0);
+
+    expect(statusReads()).toBe(before + 1);
   });
 
   it("falls back to Show in Folder where ALBIS cannot stop itself", async () => {

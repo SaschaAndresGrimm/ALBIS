@@ -14,6 +14,9 @@ and this project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **Reloading the page during an update download shows the download.** The update dialog that opens at startup did not ask ALBIS whether a download was already running. It offered **Download Update**, and the click then failed with "already in progress" while the file was still arriving. It now opens onto the progress bar. Starting a download that another tab already started shows that download too.
 - **The update dialog stops asking for progress once it is closed.** Closing it while a progress request was on its way left the dialog asking every half second in the background. If ALBIS stopped answering, an open dialog stayed on "downloading" forever. It now stops after ten seconds without an answer and says the download did not complete.
 - **Installing an update starts the installer once, even after a double click.** Two Install requests a moment apart could both start the installer, or both write the new AppImage.
+- **Quit and Open Disk Image opens the disk image once, even after a double click.** A second click while the first request was on its way sent it again. The same holds for **File → Quit ALBIS**. If the disk image cannot be opened, for example because the file was moved, the dialog now checks again what is on disk instead of offering the same button.
+- **Install says why when it cannot run.** If a live watch or another job started after the dialog was drawn, clicking **Install** did nothing. The dialog now shows the reason.
+- **A failed update check is tried again after 30 seconds.** A network blip at startup made every **Check for Updates** for the next five minutes say the check was unavailable.
 
 ### Security
 

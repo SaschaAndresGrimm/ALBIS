@@ -4,6 +4,7 @@ import {
   isRetryableFailure,
   isStartConflict,
   isStartRefusal,
+  normalizeApplyStatus,
   normalizeDownloadStatus,
 } from "../modules/update_download_utils.js";
 
@@ -36,5 +37,14 @@ describe("update download decisions", () => {
     expect(normalized.bytes_total).toBe(12);
     expect(normalized.checksum).toBe("pending");
     expect(normalizeDownloadStatus({ status: "cancelled" }).status).toBe("cancelled");
+  });
+
+  it("normalizes an unknown install status to idle", () => {
+    expect(normalizeApplyStatus({ status: "weird" })).toEqual({
+      status: "idle",
+      message: "",
+      refusal: "",
+    });
+    expect(normalizeApplyStatus({ status: "applied", refusal: "busy" }).refusal).toBe("busy");
   });
 });

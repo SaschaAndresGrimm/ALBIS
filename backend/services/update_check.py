@@ -58,6 +58,11 @@ LATEST_RELEASE_API_URL = "https://api.github.com/repos/SaschaAndresGrimm/ALBIS/r
 RELEASES_PAGE_URL = "https://github.com/SaschaAndresGrimm/ALBIS/releases"
 REQUEST_TIMEOUT_SECONDS = 3.0
 CACHE_TTL_SECONDS = 300.0
+# A failed check is kept briefly, not for the full five minutes: a network
+# blip at startup otherwise made every check for the next five minutes say
+# "unavailable". Short enough to retry soon, long enough that an offline
+# beamline PC is not asking GitHub on every dialog open.
+FAILURE_CACHE_TTL_SECONDS = 30.0
 
 # The published container image, from `.github/workflows/docker.yml`.
 DOCKER_IMAGE = "ghcr.io/saschaandresgrimm/albis"
@@ -376,7 +381,10 @@ class ReleaseCheckService:
             if self._cached_response is None:
                 return None
             age = time.monotonic() - self._cached_at
-            if age > self._cache_ttl_seconds:
+            ttl = self._cache_ttl_seconds
+            if self._cached_response.status == "unavailable":
+                ttl = min(ttl, FAILURE_CACHE_TTL_SECONDS)
+            if age > ttl:
                 self._cached_response = None
                 self._cached_at = 0.0
                 return None

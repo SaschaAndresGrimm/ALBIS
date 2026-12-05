@@ -66,6 +66,17 @@ describe("File -> Quit ALBIS", () => {
     expect(sent).toEqual([{ force: false }, { force: true }]);
   });
 
+  it("sends one request for a double click", async () => {
+    // `stopping` is set only once the request succeeds, so a second click
+    // while the first was on its way sent it again: Quit and Open Disk Image
+    // opened the disk image twice.
+    const { controller, sent } = setup();
+    const [first, second] = await Promise.all([controller.quit(), controller.quit()]);
+    expect(first).toBe(true);
+    expect(second).toBe(false);
+    expect(sent).toEqual([{ force: false }]);
+  });
+
   it("says so when the server could not stop", async () => {
     const { controller, setStatus } = setup({ responses: [{ status: 503 }] });
     expect(await controller.quit()).toBe(false);
