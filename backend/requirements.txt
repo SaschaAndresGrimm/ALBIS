@@ -1,4 +1,4 @@
-fastapi==0.165.0
+fastapi==0.165.2
 # Pinned explicitly: fastapi allows starlette>=0.46.0 unbounded, and
 # backend/response_compression.py subclasses starlette's compression responder,
 # whose apply_compression hook became a coroutine in 1.6.
@@ -20,6 +20,6 @@ fabio==2026.6.0
 cbor2==6.3.0
 pyzmq==27.3.0
 dectris-compression==0.4.0
-zstandard==0.25.0
+zstandard==0.26.0
 certifi==2026.11.20
 pyobjc==13.1; sys_platform == "darwin"
