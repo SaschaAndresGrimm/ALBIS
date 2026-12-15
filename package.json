@@ -30,8 +30,8 @@
     "guide:screenshots": "npx -y node@24 ./scripts/guide_screenshots.mjs"
   },
   "devDependencies": {
-    "eslint": "^10.16.0",
-    "jsdom": "^31.0.1",
+    "eslint": "^10.17.0",
+    "jsdom": "^31.2.0",
     "vitest": "^5.1.2"
   },
   "engines": {
