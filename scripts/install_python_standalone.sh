@@ -34,7 +34,7 @@
 #         DEST/bin/python3, or DEST/python.exe on Windows
 set -euo pipefail
 
-PBS_RELEASE="${PBS_RELEASE:-20261201}"
+PBS_RELEASE="${PBS_RELEASE:-20261211}"
 PBS_PYTHON_VERSION="${PBS_PYTHON_VERSION:-3.13.18}"
 # The build runs natively on each architecture, so the interpreter matches the
 # machine it is installed on.
@@ -49,11 +49,11 @@ case "$(uname -s)" in
 esac
 # sha256 digests of the release assets.
 case "${PBS_ARCH}-${PBS_PLATFORM}" in
-  x86_64-unknown-linux-gnu) default_sha="74476ed07c13f985dec8d55715c71154c1b2e88c9bcd0ef3c3ed39e8e14fef0c" ;;
-  aarch64-unknown-linux-gnu) default_sha="2607b2f0e8ba0147d54cd84ae1f046d5acaadf3f0450322fac9e03b35e87d283" ;;
-  x86_64-apple-darwin) default_sha="2ed9f2af4634f6bf424ef4b0f931a8df5fca11c5f2bf102f1663b7c10dc5b423" ;;
-  aarch64-apple-darwin) default_sha="2b0c3a141c5af9ea19383ecfc42fd52158e9ef74cfdaf5a18050534436bf27b1" ;;
-  x86_64-pc-windows-msvc) default_sha="f8d22ea1ca7274e0f48910911c0082b5b0562b1dd254d1aafa56887a2b4eee10" ;;
+  x86_64-unknown-linux-gnu) default_sha="edb354775570823a7f1e9beb417e53fa74463e194540178808eb6392bce02277" ;;
+  aarch64-unknown-linux-gnu) default_sha="59aac76a6fee75a5f3cfc02176f345cd1b92c2efface53d172c44844cb698d7a" ;;
+  x86_64-apple-darwin) default_sha="12948b9d71fc1e7818bb5087dd17a0a04fd8e293eab2d9a6603ad97c557c1430" ;;
+  aarch64-apple-darwin) default_sha="137a78fae17e63f1e099bb4efb721bcdd71325ad56bb2d548611a641e794f26f" ;;
+  x86_64-pc-windows-msvc) default_sha="b2beeb6595d743546592a04c476f80b0f840073c04f281993b07499f7c80fa9e" ;;
   *) echo "No pinned python-build-standalone build for ${PBS_ARCH}-${PBS_PLATFORM}" >&2; exit 1 ;;
 esac
 PBS_ASSET="${PBS_ASSET:-cpython-${PBS_PYTHON_VERSION}+${PBS_RELEASE}-${PBS_ARCH}-${PBS_PLATFORM}-install_only.tar.gz}"
